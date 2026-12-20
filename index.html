@@ -458,11 +458,15 @@ function closure(ft) {
 }
 // 讀一次麥克風：回傳 null（沒聲音）或 { m: 音高(MIDI，可能是 null), ft: 原始線索, q: 閉合度 0~1, rms: 音量 }
 const hist = [];
-let qS = null, lastF0 = 200;
+let qS = null, lastF0 = 200, heard = false;
+// 音量門檻（有「緩衝」）：聲音要大過 ON 才算開始發聲，小於 OFF 才算停。
+// 以前固定 0.012，太高：氣聲、唱到尾巴變小聲時會被當成「停了」。
+const ON = 0.005, OFF = 0.0035;
 function listen() {
   const b = mic.buf; mic.an.getFloatTimeDomainData(b);
   let rms = 0; for (const v of b) rms += v * v; rms = Math.sqrt(rms / b.length);
-  if (rms < 0.012) { hist.length = 0; qS = null; return null; }
+  heard = rms >= (heard ? OFF : ON);
+  if (!heard) { hist.length = 0; qS = null; return null; }
   const sr = ac().sampleRate, r = yin(b.subarray(0, 2048), sr);
   let m = null;
   if (r) {
@@ -782,14 +786,15 @@ function setGoal(s) { goal = s; $('g6goal').textContent = goal; $('g6res').hidde
 drawLevels();
 $('g6go').onclick = async () => {
   if (!await needMic('g6m')) return;
-  let started = false, t = 0, ref = null, refs = [], gap = 0, off = 0;
+  // gap＝完全沒聲音的時間；fuzzy＝有聲音但聽不出音高（例如變成氣音）的時間；off＝音高跑掉的時間
+  let started = false, t = 0, ref = null, refs = [], gap = 0, fuzzy = 0, off = 0, why = '';
   $('g6t').textContent = '0.0'; $('g6bar').style.width = '0'; $('g6res').hidden = true;
   say('g6m', '吸飽氣，準備好就開始唱「啊——」');
   const end = (ok) => {
     const sec = Math.floor(t), prevBest = state.best;
     if (sec > state.best) { state.best = sec; report.best(sec); renderScores(); drawLevels(); }
     if (ok) { addScore('g6'); say('g6m', `完成 ${goal} 秒挑戰！太厲害了`, 'good'); }
-    else say('g6m', `撐了 ${t.toFixed(1)} 秒。${gap > 0.3 ? '聲音停了' : '音高跑掉了'}，休息一下再試`, 'bad');
+    else say('g6m', `撐了 ${t.toFixed(1)} 秒。${why}，休息一下再試`, 'bad');
     // 成績卡
     const r = Math.min(1, t / goal), next = GOALS.find(s => s > goal);
     const again = ['再挑戰一次', () => $('g6go').click()];
@@ -797,7 +802,7 @@ $('g6go').onclick = async () => {
       ok ? `🎉 過關！完成 <span class="big">${goal}</span> 秒挑戰` : `這次撐了 <span class="big">${t.toFixed(1)}</span> 秒<br>${wordOf(r)}`, [
         ['這一關', `${goal === 60 ? '1 分鐘' : goal + ' 秒'}`],
         ['這次撐了', `${t.toFixed(1)} 秒（${pct(r)}）`],
-        ...(ok ? [] : [['結束原因', gap > 0.3 ? '聲音停了' : '音高跑掉超過二度']]),
+        ...(ok ? [] : [['結束原因', why]]),
         ['我的最佳', `${state.best} 秒${sec > prevBest ? '　🎉 新紀錄！' : ''}`],
         ['累計過關', `${state.scores.g6 || 0} 次`]
       ], ok && next ? [[`挑戰下一關（${next === 60 ? '1 分鐘' : next + ' 秒'}）`, () => { setGoal(next); $('g6go').click(); }], again] : [again]);
@@ -808,14 +813,16 @@ $('g6go').onclick = async () => {
     const voiced = v && v.m != null;
     if (!started) { if (!voiced) return; started = true; say('g6m', '很好，保持同一個音！'); }
     t += dt;
-    if (!voiced) { gap += dt; if (gap > 0.3) return end(false); }
-    else {
-      gap = 0;
+    if (!v) { gap += dt; if (gap > 0.3) { why = '聲音停了'; return end(false); } }          // 完全沒聲音超過 0.3 秒（太長的話可以偷偷換氣）
+    else if (!voiced) {                                                                     // 還有聲音，只是暫時聽不出音高：多給一點時間
+      gap = 0; fuzzy += dt; if (fuzzy > 1) { why = '聲音變成氣音，聽不出音高'; return end(false); }
+    } else {
+      gap = 0; fuzzy = 0;
       if (ref == null) { refs.push(v.m); if (refs.length >= 15) ref = refs.sort((a, b) => a - b)[7]; }  // 前 0.25 秒當基準音
       else {
         const c = (v.m - ref) * 100;
         $('g6dot').style.left = (50 + Math.max(-300, Math.min(300, c)) / 6) + '%';
-        if (Math.abs(c) > 200) { off += dt; if (off > 0.5) return end(false); } else off = 0;
+        if (Math.abs(c) > 200) { off += dt; if (off > 0.5) { why = '音高跑掉超過二度'; return end(false); } } else off = 0;
       }
     }
     $('g6t').textContent = t.toFixed(1);
@@ -895,12 +902,15 @@ function drawGame(now) {
 }
 function runGame() {
   newPlan(); trail = [];
-  let t = -3, got = 0, need = 0;
+  let t = -3, got = 0, need = 0, lastQ = null, quiet = 0;
   const seg = plan.map(() => ({ got: 0, need: 0 }));          // 每一段各自的準確度，給成績卡用
   $('g7now').textContent = 0; $('g7pts').textContent = 0; $('g7res').hidden = true;
   runLoop(dt => {
     t += dt;
-    const v = listen(), q = v?.q;
+    const v = listen();
+    // 聲音短暫斷掉（0.3 秒以內）時沿用上一個顏色，不馬上說「要發聲喔」
+    if (v?.q != null) { lastQ = v.q; quiet = 0; } else quiet += dt;
+    const q = quiet <= 0.3 ? lastQ : null;
     if (q != null) { $('g7sw').style.background = shade(q); $('g7sw').textContent = Math.round(q * 100); $('g7sw').style.color = q > 0.55 ? '#fff' : '#1b1b1b'; }
     if (t < 0) { say('g7m', `準備…${Math.ceil(-t)}`); drawGame(null); return; }
     const tq = targetAt(t);
