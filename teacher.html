@@ -31,7 +31,6 @@ th,td{padding:8px 10px;border-bottom:2px solid var(--soft);text-align:start;whit
 .chips span{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border-radius:999px;padding:4px 6px 4px 14px}
 .chips button{min-height:32px;padding:2px 10px;border-width:2px}
 .big{font-size:40px;font-weight:900;line-height:1}
-#openCard.on{outline:5px solid var(--ok)}
 button.ok{background:var(--ok);color:#fff}
 details summary{cursor:pointer;font-weight:700;padding:6px 0}
 #msg{font-weight:700}
@@ -51,11 +50,6 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0}
   </section>
 
   <div id="dash" hidden>
-    <section class="card" id="openCard">
-      <h2>開放新同學加入：<span id="openState">讀取中…</span></h2>
-      <p>開啟時，輸入正確通關密語的人就能加入。全班都加入後請<b>關閉</b>，之後就算有外人知道密語也進不來；已經加入的學生不受影響。</p>
-      <button id="openBtn" class="main">…</button>
-    </section>
     <section class="card">
       <h2>現在線上：<span class="big" id="count">0</span> 人</h2>
       <div class="scroll">
@@ -109,7 +103,6 @@ if (!C.apiKey || String(C.apiKey).startsWith('REPLACE')) {
     catch { return gate(`<b>${esc(user.email)}</b> 不是老師帳號。請按右上角「登出」，改用老師的 Gmail 登入。`); }
     $('gate').hidden = true; $('dash').hidden = false;
     watch('blocked', m => blocked = m); watch('allow', m => allow = m);
-    subs.push(F.onSnapshot(F.doc(db, 'config', 'main'), d => { joinOpen = !!d.data()?.open; drawOpen(); }));
     watch('students', m => students = m); watch('board', m => board = m);
   });
 
@@ -159,15 +152,6 @@ if (!C.apiKey || String(C.apiKey).startsWith('REPLACE')) {
     await F.deleteDoc(F.doc(db, 'allow', uid));
     if (board[uid]) await F.deleteDoc(F.doc(db, 'board', uid));
   }
-  // 開放加入的開關（存在 Firebase 的 config/main，門禁規則會檢查它）
-  let joinOpen = false;
-  function drawOpen() {
-    $('openState').textContent = joinOpen ? '🟢 開啟中' : '🔒 已關閉';
-    $('openBtn').textContent = joinOpen ? '關閉加入' : '開放加入';
-    $('openBtn').className = joinOpen ? 'danger' : 'main';
-    $('openCard').classList.toggle('on', joinOpen);
-  }
-  $('openBtn').onclick = () => run(F.setDoc(F.doc(db, 'config', 'main'), { open: !joinOpen }, { merge: true }));
   $('clearBoard').onclick = () => confirmThen($('clearBoard'), '確定清空？再按一次', async () => {
     const all = await F.getDocs(F.collection(db, 'board'));
     for (const d of all.docs) await F.deleteDoc(d.ref);

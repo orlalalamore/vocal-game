@@ -954,11 +954,7 @@ if (!configured) {
       try {
         await F.setDoc(F.doc(db, 'allow', uid), { name, pass, added: F.serverTimestamp() });
         // 成功後，上面監看 allow 的程式會自動讓學生進入遊戲
-      } catch {
-        let open = true;
-        try { open = !!(await F.getDoc(F.doc(db, 'config', 'main'))).data()?.open; } catch {}
-        $('reqErr').textContent = open ? '通關密語不對，請再確認一次。' : '老師目前沒有開放新同學加入，請找老師。';
-      }
+      } catch { $('reqErr').textContent = '通關密語不對，請再確認一次。'; }
       $('reqBtn').disabled = false;
     };
   }
