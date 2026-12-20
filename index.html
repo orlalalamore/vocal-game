@@ -942,7 +942,7 @@ if (!configured) {
   async function askToJoin(uid) {
     try {
       if ((await F.getDoc(F.doc(db, 'blocked', uid))).exists())
-        return gate('這台裝置無法加入這個遊戲。如果弄錯了，請直接找老師。');
+        return gate('密碼已過期，請重新跟老師要通關密語');
     } catch { return gate('無法連線，請重新整理再試。'); }
     gate('歡迎來到人聲養成小遊戲！');
     $('reqForm').hidden = false; $('reqErr').textContent = '';
@@ -970,7 +970,7 @@ if (!configured) {
     unsub = F.onSnapshot(F.doc(db, 'allow', uid), async snap => {
       if (!snap.exists()) {
         clearInterval(beat); report = NOOP; unBoard?.(); unBoard = null;
-        if (inside) { inside = false; return gate('老師已將你移出這個遊戲。'); }
+        if (inside) { inside = false; return gate('密碼已過期，請重新跟老師要通關密語'); }
         return askToJoin(uid);
       }
       if (inside) return;
