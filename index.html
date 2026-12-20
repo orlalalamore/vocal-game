@@ -70,6 +70,12 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 .res{margin-top:12px;border:3px solid var(--ink);border-radius:18px;padding:18px;text-align:center;background:var(--soft)}
 .res .stars{font-size:44px;line-height:1.2}
 .res .big{font-size:40px}
+.res .rhead{font-size:20px;font-weight:700;margin:6px 0}
+.res .rt{margin:10px auto;border-collapse:collapse;font-size:17px;text-align:left}
+.res .rt th{font-weight:700;padding:5px 18px 5px 0;border-bottom:2px solid var(--card)}
+.res .rt td{font-weight:900;padding:5px 0;border-bottom:2px solid var(--card)}
+.res .row{justify-content:center;margin-bottom:0}
+#hp{margin:0 0 12px;padding:10px 16px;background:var(--card);border:3px solid var(--ink);border-radius:16px;font-weight:700}
 .choices button.right{background:var(--ok);color:#fff}
 .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .choices svg{width:100%;height:70px;display:block}
@@ -102,6 +108,7 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
   <button role="tab" data-tab="g7">⑦ 繪聲繪音</button>
 </nav>
 <main>
+<p id="hp">🎧 請盡量戴耳機玩！題目聲音會聽得比較清楚，麥克風也不會把喇叭的聲音當成你的聲音，分數會更準。</p>
 
 <section class="panel" id="g1">
   <h2>聽音辨識</h2>
@@ -228,6 +235,7 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
   <div class="bar"><b id="g6bar"></b></div>
   <div class="meter" style="margin-top:12px;background:linear-gradient(90deg,var(--soft) 16.7%,color-mix(in srgb,var(--ok) 35%,var(--card)) 16.7% 83.3%,var(--soft) 83.3%)"><span style="left:8px">變低了</span><span style="right:8px">變高了</span><i id="g6dot"></i></div>
   <p class="msg" id="g6m"></p>
+  <div class="res" id="g6res" hidden></div>
 </section>
 
 <style>
@@ -271,10 +279,11 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
     </div>
   </div>
   <p class="msg" id="g7m"></p>
+  <div class="res" id="g7res" hidden></div>
   <p class="note">每台裝置第一次玩要先按「校正我的聲音」（和 ⑤ 共用）。如果顏色變化太小，把「靈敏度」調高；如果亂跳，就調低。</p>
 </section>
 
-<p class="note">需要麥克風的遊戲：③④⑤⑥⑦。第一次使用時，瀏覽器會詢問能不能用麥克風，請按「允許」。戴耳機聽題目效果最好。</p>
+<p class="note">需要麥克風的遊戲：③④⑤⑥⑦。第一次使用時，瀏覽器會詢問能不能用麥克風，請按「允許」。</p>
 </main>
 </div>
 
@@ -512,16 +521,32 @@ function rNext(g) {
   if (rd[g].q >= ROUNDS[g]) { rEnd(g); return false; }
   rd[g].q++; rShow(g); return true;
 }
+/* ================= 成績卡（七個遊戲共用） ================= */
+const starOf = r => r >= 0.9 ? '⭐⭐⭐' : r >= 0.7 ? '⭐⭐' : r >= 0.4 ? '⭐' : '💪';
+const wordOf = r => r >= 0.999 ? '滿分！太厲害了！' : r >= 0.7 ? '很棒！' : r >= 0.4 ? '不錯，再練練會更好！' : '多練習幾次一定會進步！';
+const pct = r => Math.round(r * 100) + '%';
+// rows：[['項目', '成績'], …]；btns：[['按鈕文字', 按下去要做的事], …]，第一個是藍色主按鈕
+function card(g, stars, head, rows, btns) {
+  const el = $(g + 'res');
+  el.innerHTML = `<div class="stars">${stars}</div><p class="rhead">${head}</p>`
+    + `<table class="rt">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`
+    + `<div class="row">${btns.map((b, n) => `<button class="${n ? '' : 'main'}">${b[0]}</button>`).join('')}</div>`;
+  el.querySelectorAll('button').forEach((b, n) => b.onclick = btns[n][1]);
+  el.hidden = false;
+  el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+const UNIT = { g1: '答對', g2: '答對', g3: '唱對', g4: '找到和弦音', g5: '成功轉換' };
 function rEnd(g) {
   stopLoop(); rd[g].done = true;
   const p = rd[g].pts, f = full(g), ratio = p / f;
-  const stars = ratio >= 0.9 ? '⭐⭐⭐' : ratio >= 0.7 ? '⭐⭐' : ratio >= 0.4 ? '⭐' : '💪';
-  const words = ratio === 1 ? '滿分！太厲害了！' : ratio >= 0.7 ? '很棒！' : ratio >= 0.4 ? '不錯，再練練會更好！' : '多練習幾次一定會進步！';
   const prev = state.rounds[g]?.best || 0;
-  $(g + 'res').innerHTML = `<div class="stars">${stars}</div><p>這回合完成！得分 <span class="big">${p}</span> / ${f}　${words}${p > prev ? '<br>🎉 新紀錄！' : ''}</p><button class="main">再玩一回合</button>`;
-  $(g + 'res').hidden = false;
-  $(g + 'res').querySelector('button').onclick = () => rStart(g);
   state.rounds[g] = { best: Math.max(prev, p), n: (state.rounds[g]?.n || 0) + 1 };
+  card(g, starOf(ratio), `這回合完成！得分 <span class="big">${p}</span> / ${f}<br>${wordOf(ratio)}`, [
+    [UNIT[g], `${p} / ${f}`],
+    ['正確率', pct(ratio)],
+    ['我的最佳', `${state.rounds[g].best} / ${f}${p > prev ? '　🎉 新紀錄！' : ''}`],
+    ['已玩回合', `${state.rounds[g].n} 回`]
+  ], [['再玩一回合', () => rStart(g)]]);
   report.round(g, p, f, state.rounds[g].best);
 }
 
@@ -751,19 +776,31 @@ const GOALS = [10, 20, 30, 40, 50, 60];
 let goal = 10;
 function drawLevels() {
   $('lv6').innerHTML = GOALS.map(s => `<button data-s="${s}" class="${s === goal ? 'on' : ''} ${state.best >= s ? 'pass' : ''}">${s === 60 ? '1 分鐘' : s + ' 秒'}</button>`).join('');
-  $('lv6').querySelectorAll('button').forEach(b => b.onclick = () => { goal = +b.dataset.s; $('g6goal').textContent = goal; drawLevels(); });
+  $('lv6').querySelectorAll('button').forEach(b => b.onclick = () => setGoal(+b.dataset.s));
 }
+function setGoal(s) { goal = s; $('g6goal').textContent = goal; $('g6res').hidden = true; drawLevels(); }
 drawLevels();
 $('g6go').onclick = async () => {
   if (!await needMic('g6m')) return;
   let started = false, t = 0, ref = null, refs = [], gap = 0, off = 0;
-  $('g6t').textContent = '0.0'; $('g6bar').style.width = '0';
+  $('g6t').textContent = '0.0'; $('g6bar').style.width = '0'; $('g6res').hidden = true;
   say('g6m', '吸飽氣，準備好就開始唱「啊——」');
   const end = (ok) => {
-    const sec = Math.floor(t);
+    const sec = Math.floor(t), prevBest = state.best;
     if (sec > state.best) { state.best = sec; report.best(sec); renderScores(); drawLevels(); }
     if (ok) { addScore('g6'); say('g6m', `完成 ${goal} 秒挑戰！太厲害了`, 'good'); }
     else say('g6m', `撐了 ${t.toFixed(1)} 秒。${gap > 0.3 ? '聲音停了' : '音高跑掉了'}，休息一下再試`, 'bad');
+    // 成績卡
+    const r = Math.min(1, t / goal), next = GOALS.find(s => s > goal);
+    const again = ['再挑戰一次', () => $('g6go').click()];
+    card('g6', ok ? '⭐⭐⭐' : starOf(r),
+      ok ? `🎉 過關！完成 <span class="big">${goal}</span> 秒挑戰` : `這次撐了 <span class="big">${t.toFixed(1)}</span> 秒<br>${wordOf(r)}`, [
+        ['這一關', `${goal === 60 ? '1 分鐘' : goal + ' 秒'}`],
+        ['這次撐了', `${t.toFixed(1)} 秒（${pct(r)}）`],
+        ...(ok ? [] : [['結束原因', gap > 0.3 ? '聲音停了' : '音高跑掉超過二度']]),
+        ['我的最佳', `${state.best} 秒${sec > prevBest ? '　🎉 新紀錄！' : ''}`],
+        ['累計過關', `${state.scores.g6 || 0} 次`]
+      ], ok && next ? [[`挑戰下一關（${next === 60 ? '1 分鐘' : next + ' 秒'}）`, () => { setGoal(next); $('g6go').click(); }], again] : [again]);
     return false;
   };
   runLoop(dt => {
@@ -796,7 +833,7 @@ $('sens').value = String(sens);
 $('sens').onchange = () => { sens = +$('sens').value; try { localStorage.setItem('sens', sens); } catch {} };
 let mode7 = 'game';
 function setMode7(m) {
-  mode7 = m; stopLoop();
+  mode7 = m; stopLoop(); $('g7res').hidden = true;
   $('m7a').className = m === 'game' ? 'on' : ''; $('m7b').className = m === 'free' ? 'on' : '';
   $('g7clear').hidden = $('g7save').hidden = m === 'game';
   $('g7timeBox').hidden = m === 'free';
@@ -859,7 +896,8 @@ function drawGame(now) {
 function runGame() {
   newPlan(); trail = [];
   let t = -3, got = 0, need = 0;
-  $('g7now').textContent = 0; $('g7pts').textContent = 0;
+  const seg = plan.map(() => ({ got: 0, need: 0 }));          // 每一段各自的準確度，給成績卡用
+  $('g7now').textContent = 0; $('g7pts').textContent = 0; $('g7res').hidden = true;
   runLoop(dt => {
     t += dt;
     const v = listen(), q = v?.q;
@@ -867,9 +905,11 @@ function runGame() {
     if (t < 0) { say('g7m', `準備…${Math.ceil(-t)}`); drawGame(null); return; }
     const tq = targetAt(t);
     if (tq != null) {
-      need += dt;
+      const s = seg[plan.findIndex(p => t >= p.a && t < p.b)];
+      need += dt; s.need += dt;
       if (q != null) {
-        got += dt * Math.max(0, Math.min(1, 1 - (Math.abs(q - tq) - 0.08) / 0.25));   // 差 0.08 以內滿分，差 0.33 以上 0 分
+        const sc = dt * Math.max(0, Math.min(1, 1 - (Math.abs(q - tq) - 0.08) / 0.25));   // 差 0.08 以內滿分，差 0.33 以上 0 分
+        got += sc; s.got += sc;
         trail.push({ t, q });
         say('g7m', Math.abs(q - tq) < 0.12 ? '很接近！' : q < tq ? '再扎實一點（更深）' : '再多一點氣（更淺）', Math.abs(q - tq) < 0.12 ? 'good' : 'bad');
       } else say('g7m', '要發聲喔！', 'bad');
@@ -879,11 +919,18 @@ function runGame() {
     $('g7time').textContent = Math.max(0, Math.ceil(LEN - t));
     drawGame(t);
     if (t >= LEN) {
-      const p = Math.round(acc * 400);
+      const p = Math.round(acc * 400), prevBest = art.best;
       art.total += p; if (p > art.best) art.best = p;
       renderArt(); report.art(p, art.best);
       say('g7m', `完成！準確度 ${Math.round(acc * 100)}%，得到 ${p} 分`, 'good');
-      drawGame(null); return false;
+      drawGame(null);
+      card('g7', starOf(acc), `完成！得分 <span class="big">${p}</span> / 400<br>${wordOf(acc)}`, [
+        ['準確度', pct(acc)],
+        ...plan.map((sp, n) => [`第 ${n + 1} 段「${sp.name}」`, seg[n].need ? pct(seg[n].got / seg[n].need) : '–']),
+        ['我的最佳', `${art.best} 分${p > prevBest ? '　🎉 新紀錄！' : ''}`],
+        ['我的總積分', `${art.total} 分`]
+      ], [['再玩一次', () => $('g7go').click()]]);
+      return false;
     }
   });
 }
