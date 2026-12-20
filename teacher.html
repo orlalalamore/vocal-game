@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>人聲養成小遊戲｜老師後台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#1d1626);--ink:light-dark(#1b1b1b,#f6f1ff);--card:light-dark(#fff,#2b2238);--blue:light-dark(#3a6df0,#7fa2ff);--red:light-dark(#e63e6d,#ff7a9c);--soft:light-dark(#f3efe4,#3a2f4a);--ok:light-dark(#1f9d55,#5be39a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;font-weight:700;min-height:40px;padding:6px 14px;border:3px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);cursor:pointer}
+button.main{background:var(--blue);color:#fff}
+button.danger{background:var(--red);color:#fff}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+textarea{width:100%;font:inherit;font-size:16px;border:3px solid var(--ink);border-radius:12px;padding:10px;background:var(--card);color:var(--ink)}
+[hidden]{display:none!important}
+header,main{max-width:1200px;margin:auto;padding:20px 16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0;flex:1 1 300px}
+.card{background:var(--card);border:3px solid var(--ink);border-radius:20px;padding:20px;margin-bottom:20px}
+.card h2{margin:0 0 10px;font-size:24px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:2px solid var(--soft);text-align:start;white-space:nowrap}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#999;margin-inline-end:6px}
+.dot.on{background:var(--ok)}
+.out{opacity:.5}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border-radius:999px;padding:4px 6px 4px 14px}
+.chips button{min-height:32px;padding:2px 10px;border-width:2px}
+.big{font-size:40px;font-weight:900;line-height:1}
+#openCard.on{outline:5px solid var(--ok)}
+button.ok{background:var(--ok);color:#fff}
+details summary{cursor:pointer;font-weight:700;padding:6px 0}
+#msg{font-weight:700}
+</style>
+<script src="firebase-config.js"></script>
+</head>
+<body>
+<header>
+  <h1>老師後台</h1>
+  <span id="me"></span>
+  <button id="logout" hidden>登出</button>
+</header>
+<main>
+  <section class="card" id="gate">
+    <p id="gateMsg">載入中…</p>
+    <button class="main" id="login" hidden>用老師的 Google 帳號登入</button>
+  </section>
+
+  <div id="dash" hidden>
+    <section class="card" id="openCard">
+      <h2>開放新同學加入：<span id="openState">讀取中…</span></h2>
+      <p>開啟時，輸入正確通關密語的人就能加入。全班都加入後請<b>關閉</b>，之後就算有外人知道密語也進不來；已經加入的學生不受影響。</p>
+      <button id="openBtn" class="main">…</button>
+    </section>
+    <section class="card">
+      <h2>現在線上：<span class="big" id="count">0</span> 人</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>學生</th><th>狀態</th><th>正在練</th><th>①</th><th>②</th><th>③</th><th>④</th><th>⑤</th><th>⑥ 過關</th><th>肺活量最佳</th><th>⑦ 最佳</th><th>⑦ 總積分</th><th>累計練習</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p><button id="clearBoard">清空繪聲繪音排行榜</button> <span id="msg"></span></p>
+      <p>①～⑤ 顯示「最佳回合分數 / 滿分」和玩了幾回合。⑥ 是過關次數，⑦ 是繪聲繪音的分數。</p>
+      <p>學生輸入正確的通關密語就會自動加入。不認識的人可以按「踢除」，被踢除的裝置不能再加入。</p>
+      <p>綠點表示 1 分鐘內有在練習。學生把畫面切走或關掉，約 1 分鐘後就會顯示離線。</p>
+    </section>
+    <section class="card">
+      <details>
+        <summary>封鎖名單（被拒絕或踢除的裝置，無法再申請）</summary>
+        <div class="chips" id="blocked"></div>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const tag = uid => String(uid).slice(-4).toUpperCase();          // 裝置代號：分辨同名的人
+const C = window.FB || {};
+const gate = (html, btn) => { $('gate').hidden = false; $('dash').hidden = true; $('gateMsg').innerHTML = html; $('login').hidden = !btn; };
+
+if (!C.apiKey || String(C.apiKey).startsWith('REPLACE')) {
+  gate('還沒填寫 <b>firebase-config.js</b>。');
+} else {
+  const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const [{ initializeApp }, A, F] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')])
+    .catch(() => { gate('連不上 Firebase，請確認網路後重新整理。'); return new Promise(() => {}); });
+  const fb = initializeApp(C), auth = A.getAuth(fb), db = F.getFirestore(fb);
+  $('login').onclick = () => A.signInWithPopup(auth, new A.GoogleAuthProvider()).catch(e => gate('登入失敗（' + esc(e.code) + '）', true));
+  $('logout').onclick = () => A.signOut(auth);
+
+  let allow = {}, students = {}, board = {}, blocked = {}, subs = [];
+  const watch = (name, set) => subs.push(F.onSnapshot(F.collection(db, name), s => { const m = {}; s.forEach(d => m[d.id] = d.data()); set(m); render(); },
+    e => { $('msg').textContent = '讀取失敗：' + e.code; }));
+  A.onAuthStateChanged(auth, async user => {
+    subs.forEach(u => u()); subs = [];
+    const real = user && !user.isAnonymous;
+    $('logout').hidden = !real; $('me').textContent = real ? user.email : '';
+    if (!real) return gate('請登入老師帳號。', true);
+    // 是不是老師，只由 Firebase 門禁規則決定（老師的 Gmail 不寫在公開的檔案裡）
+    gate('確認老師身分中…');
+    try { await F.getDocs(F.query(F.collection(db, 'allow'), F.limit(1))); }
+    catch { return gate(`<b>${esc(user.email)}</b> 不是老師帳號。請按右上角「登出」，改用老師的 Gmail 登入。`); }
+    $('gate').hidden = true; $('dash').hidden = false;
+    watch('blocked', m => blocked = m); watch('allow', m => allow = m);
+    subs.push(F.onSnapshot(F.doc(db, 'config', 'main'), d => { joinOpen = !!d.data()?.open; drawOpen(); }));
+    watch('students', m => students = m); watch('board', m => board = m);
+  });
+
+  const ms = t => t?.toMillis?.() || 0;
+  const isOn = uid => allow[uid] && Date.now() - ms(students[uid]?.lastSeen) < 60000;
+  const ago = t => {
+    if (!ms(t)) return '—';
+    const m = Math.round((Date.now() - ms(t)) / 60000);
+    return m < 1 ? '剛剛' : m < 60 ? `${m} 分鐘前` : m < 1440 ? `${Math.round(m / 60)} 小時前` : `${Math.round(m / 1440)} 天前`;
+  };
+  const who = (name, uid) => `<b>${esc(name)}</b><br><small>裝置代號 ${tag(uid)}</small>`;
+
+  function render() {
+    // 學生（含還沒開始練習的）
+    const ids = [...new Set([...Object.keys(allow), ...Object.keys(students)])];
+    ids.sort((a, b) => isOn(b) - isOn(a) || ms(students[b]?.lastSeen) - ms(students[a]?.lastSeen));
+    $('count').textContent = ids.filter(isOn).length;
+    $('rows').innerHTML = ids.map(uid => {
+      const s = students[uid] || {}, ok = !!allow[uid], on = isOn(uid), sc = s.scores || {};
+      return `<tr class="${ok ? '' : 'out'}">
+        <td>${who(allow[uid]?.name || s.name, uid)}</td>
+        <td><span class="dot ${on ? 'on' : ''}"></span>${ok ? (on ? '線上' : '離線，' + ago(s.lastSeen)) : '已移除'}</td>
+        <td>${on ? esc(s.game) : ''}</td>
+        ${['g1', 'g2', 'g3', 'g4', 'g5'].map(g => { const r = s.rounds?.[g]; return `<td>${r ? `<b>${Number(r.best) || 0}</b>/${Number(r.full) || 0}<br><small>${Number(r.n) || 0} 回合</small>` : '—'}</td>`; }).join('')}
+        <td>${Number(sc.g6) || 0}</td>
+        <td>${Number(s.best) || 0} 秒</td>
+        <td>${Number(board[uid]?.best) || 0}</td>
+        <td>${Number(board[uid]?.total) || 0}</td>
+        <td>${Math.round((Number(s.practiceSec) || 0) / 60)} 分鐘</td>
+        <td>${ok ? `<button class="danger" data-kick="${esc(uid)}">踢除</button>` : `<button data-del="${esc(uid)}">刪除紀錄</button>`}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="14">還沒有學生加入。</td></tr>';
+    // 封鎖名單
+    $('blocked').innerHTML = Object.entries(blocked).map(([uid, v]) => `<span>${esc(v.name)}（${tag(uid)}）<button data-unblock="${esc(uid)}">解除封鎖</button></span>`).join('') || '沒有人被封鎖。';
+
+    document.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => confirmThen(b, '確定踢除？', () => kick(b.dataset.kick)));
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => confirmThen(b, '確定刪除？', () => F.deleteDoc(F.doc(db, 'students', b.dataset.del))));
+    document.querySelectorAll('[data-unblock]').forEach(b => b.onclick = () => run(F.deleteDoc(F.doc(db, 'blocked', b.dataset.unblock))));
+  }
+  const run = pr => pr.catch(e => $('msg').textContent = '失敗：' + e.code);
+  async function block(uid, name) {
+    await F.setDoc(F.doc(db, 'blocked', uid), { name: name || '同學', at: F.serverTimestamp() });
+  }
+  // 踢除：封鎖、移出名單（學生畫面立刻關閉），並從排行榜拿掉
+  async function kick(uid) {
+    await block(uid, allow[uid]?.name);
+    await F.deleteDoc(F.doc(db, 'allow', uid));
+    if (board[uid]) await F.deleteDoc(F.doc(db, 'board', uid));
+  }
+  // 開放加入的開關（存在 Firebase 的 config/main，門禁規則會檢查它）
+  let joinOpen = false;
+  function drawOpen() {
+    $('openState').textContent = joinOpen ? '🟢 開啟中' : '🔒 已關閉';
+    $('openBtn').textContent = joinOpen ? '關閉加入' : '開放加入';
+    $('openBtn').className = joinOpen ? 'danger' : 'main';
+    $('openCard').classList.toggle('on', joinOpen);
+  }
+  $('openBtn').onclick = () => run(F.setDoc(F.doc(db, 'config', 'main'), { open: !joinOpen }, { merge: true }));
+  $('clearBoard').onclick = () => confirmThen($('clearBoard'), '確定清空？再按一次', async () => {
+    const all = await F.getDocs(F.collection(db, 'board'));
+    for (const d of all.docs) await F.deleteDoc(d.ref);
+    $('msg').textContent = `已清空 ${all.size} 筆`;
+  });
+  // 按第一次變成「確定？」，3 秒內再按一次才真的執行
+  function confirmThen(b, text, fn) {
+    if (b.dataset.armed) return run(fn());
+    b.dataset.armed = 1; const old = b.textContent; b.textContent = text;
+    setTimeout(() => { delete b.dataset.armed; b.textContent = old; }, 3000);
+  }
+  setInterval(render, 15000);  // 定時更新「線上／離線」
+}
+</script>
+</body>
+</html>
