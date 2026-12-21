@@ -653,9 +653,27 @@ function recStop() {
   });
 }
 function recCancel() { if (rec && rec.r.state !== 'inactive') { rec.r.onstop = null; rec.r.stop(); } rec = null; }
-function playMine(url) {
+// 播放學生自己的錄音：麥克風沒開自動音量，錄到的聲音通常很小，
+// 所以先放大到和題目一樣大聲（最大聲的一點＝LOUD，不會爆音；最多放大 40 倍，免得把雜音放太大）
+// （2026-12-22 老師：「錄進去的人聲放出來時太小聲」）
+let mine = { url: null, buf: null }, mySrc = null;
+async function playMine(url) {
   if (!url) return;
-  myAudio?.pause(); myAudio = new Audio(url); myAudio.play().catch(() => {});
+  try {
+    if (mine.url !== url) {
+      const b = await decode(ac(), await (await fetch(url)).arrayBuffer());
+      let p = 0;
+      for (let ch = 0; ch < b.numberOfChannels; ch++) for (const v of b.getChannelData(ch)) p = Math.max(p, Math.abs(v));
+      const k = p ? Math.min(40, LOUD / p) : 1;
+      for (let ch = 0; ch < b.numberOfChannels; ch++) { const x = b.getChannelData(ch); for (let i = 0; i < x.length; i++) x[i] *= k; }
+      mine = { url, buf: b };
+    }
+    try { mySrc?.stop(); } catch {}
+    myAudio?.pause();
+    await play(t => { const c = ac(), s = c.createBufferSource(); s.buffer = mine.buf; s.connect(c.destination); s.start(t); mySrc = s; }, mine.buf.duration);
+  } catch {                                                // 解不開（少數瀏覽器）：照原本的方式播
+    myAudio?.pause(); myAudio = new Audio(url); myAudio.play().catch(() => {});
+  }
 }
 const cents = c => `${Math.abs(Math.round(c))} 音分`;
 const howFar = c => Math.abs(c) < 15 ? '幾乎完全準' : Math.abs(c) < 40 ? (c > 0 ? '有一點點偏高' : '有一點點偏低') : c > 0 ? '偏高' : '偏低';
