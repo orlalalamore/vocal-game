@@ -58,9 +58,10 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0}
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <p><button id="clearBoard">清空闖關總分排行榜</button> <span id="msg"></span></p>
+      <p><button id="clearBoard">刪除舊的排行榜資料</button> <span id="msg"></span></p>
       <p>①～④ 和「氣聲↔扎實」顯示「最佳回合分數 / 滿分」和玩了幾回合（② 的「＋唱準」是答對後唱準的額外加分，單回合最高 ＋20，不算進滿分）。⑤ 是肺活量過關次數。</p>
       <p>闖關總分＝①～④ 每回合得分＋肺活量每次過關（秒數 ÷ 5）。每日聲音練習（氣聲↔扎實、繪聲繪音）不計入總分，只顯示給老師看。</p>
+      <p>學生頁沒有全班排行榜：每位學生只看得到自己的最佳紀錄，看不到其他同學的名字和分數。</p>
       <p>學生輸入正確的通關密語就會自動加入。不認識的人可以按「踢除」，被踢除的裝置不能再加入。</p>
       <p>綠點表示 1 分鐘內有在練習。學生把畫面切走或關掉，約 1 分鐘後就會顯示離線。</p>
     </section>
@@ -131,13 +132,19 @@ if (!C.apiKey || String(C.apiKey).startsWith('REPLACE')) {
         ${['g1', 'g2', 'g3', 'g4'].map(roundCell).join('')}
         <td>${Number(sc.g6) || 0}</td>
         <td>${Number(s.best) || 0} 秒</td>
-        <td><b>${Number(board[uid]?.total) || 0}</b></td>
+        <td><b>${Number(s.total) || 0}</b></td>
         ${roundCell('g5')}
         <td>${Number(s.art?.best) || 0}</td>
         <td>${Math.round((Number(s.practiceSec) || 0) / 60)} 分鐘</td>
         <td>${ok ? `<button class="danger" data-kick="${esc(uid)}">踢除</button>` : `<button data-del="${esc(uid)}">刪除紀錄</button>`}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="14">還沒有學生加入。</td></tr>';
+    // 舊的全班排行榜（已經不用了）：顯示還剩幾筆，刪光後按鈕變灰
+    const left = Object.keys(board).length;
+    if (!$('clearBoard').dataset.armed) {
+      $('clearBoard').textContent = left ? `刪除舊的排行榜資料（還有 ${left} 筆）` : '舊的排行榜資料已經全部刪除 ✓';
+      $('clearBoard').disabled = !left;
+    }
     // 封鎖名單
     $('blocked').innerHTML = Object.entries(blocked).map(([uid, v]) => `<span>${esc(v.name)}（${tag(uid)}）<button data-unblock="${esc(uid)}">解除封鎖</button></span>`).join('') || '沒有人被封鎖。';
 
@@ -149,16 +156,16 @@ if (!C.apiKey || String(C.apiKey).startsWith('REPLACE')) {
   async function block(uid, name) {
     await F.setDoc(F.doc(db, 'blocked', uid), { name: name || '同學', at: F.serverTimestamp() });
   }
-  // 踢除：封鎖、移出名單（學生畫面立刻關閉），並從排行榜拿掉
+  // 踢除：封鎖、移出名單（學生畫面立刻關閉），舊排行榜裡如果還有他的資料也一併刪除
   async function kick(uid) {
     await block(uid, allow[uid]?.name);
     await F.deleteDoc(F.doc(db, 'allow', uid));
     if (board[uid]) await F.deleteDoc(F.doc(db, 'board', uid));
   }
-  $('clearBoard').onclick = () => confirmThen($('clearBoard'), '確定清空？再按一次', async () => {
+  $('clearBoard').onclick = () => confirmThen($('clearBoard'), '確定刪除？再按一次', async () => {
     const all = await F.getDocs(F.collection(db, 'board'));
     for (const d of all.docs) await F.deleteDoc(d.ref);
-    $('msg').textContent = `已清空 ${all.size} 筆`;
+    $('msg').textContent = `已刪除 ${all.size} 筆舊的排行榜資料`;
   });
   // 按第一次變成「確定？」，3 秒內再按一次才真的執行
   function confirmThen(b, text, fn) {

@@ -113,6 +113,9 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 .hues button.on{outline:4px solid var(--blue);outline-offset:3px}
 .boardbox{margin-top:16px;background:var(--card);border:3px solid var(--ink);border-radius:22px;padding:22px;box-shadow:0 6px 0 var(--ink)}
 .boardbox h2{margin:0 0 4px;font-size:26px}
+.mybest{border-collapse:collapse;font-size:17px;margin:8px 0}
+.mybest th{text-align:start;font-weight:700;padding:5px 22px 5px 0;border-bottom:2px solid var(--soft)}
+.mybest td{font-weight:900;padding:5px 0;border-bottom:2px solid var(--soft)}
 </style>
 <div id="timbreRow">
   <span>題目聲音：</span>
@@ -294,9 +297,6 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 .swatch{height:64px;border:3px solid var(--ink);border-radius:14px;background:#fff;margin-bottom:10px;display:grid;place-items:center;font-weight:900;font-size:22px;color:#1b1b1b}
 .stat{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;padding:5px 0;border-bottom:2px solid var(--soft)}
 .stat select{min-height:36px;font-size:15px;padding:2px 6px}
-#board{margin:6px 0 0;padding-inline-start:1.6em}
-#board li{padding:3px 0}
-#board li.me{font-weight:900;color:var(--blue)}
 </style>
 <section class="panel" id="g7" hidden>
   <h2>繪聲繪音</h2>
@@ -332,9 +332,9 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 </section>
 
 <section class="boardbox" id="boardBox">
-  <h2>🏆 全班闖關總分排行榜</h2>
-  <p>我的闖關總分：<b id="myTotal">0</b> 分<br><small>①～④ 每玩完一回合，得分就加進總分；⑤ 肺活量每過一關，加「秒數 ÷ 5」分。每日聲音練習不計入總分。</small></p>
-  <ol id="board"><li>試玩模式沒有排行榜</li></ol>
+  <h2>🏆 我的最佳紀錄</h2>
+  <table class="mybest" id="myBest"></table>
+  <p><small>只有你自己和老師看得到。①～④ 每玩完一回合，得分會加進「闖關總分」；⑤ 肺活量每過一關，加「秒數 ÷ 5」分。每日聲音練習不計入總分。</small></p>
 </section>
 
 <p class="note">需要麥克風的遊戲：③④⑤ 和每日聲音練習。第一次使用時，瀏覽器會詢問能不能用麥克風，請按「允許」。</p>
@@ -642,15 +642,23 @@ function showAna(boxId, cols, tol, text, url, extra = []) {
 const state = { scores: { g6: 0 }, best: 0, rounds: {} };
 const NOOP = { game() {}, score() {}, best() {}, art() {}, round() {}, total() {} };
 let report = NOOP;     // 登入後換成真的回報
-const renderScores = () => { $('g6s').textContent = state.scores.g6 || 0; $('g6best').textContent = state.best; };
+const renderScores = () => { $('g6s').textContent = state.scores.g6 || 0; $('g6best').textContent = state.best; renderTotal(); };
 function addScore(g) { state.scores[g] = (state.scores[g] || 0) + 1; renderScores(); report.score(g); }
-// 闖關總分（排行榜）：①～④ 每回合得分＋⑤肺活量每次過關（秒數 ÷ 5）。每日聲音練習（氣聲↔扎實、繪聲繪音）不算。
-const tot = { total: 0, best: 0 };
-const renderTotal = () => { $('myTotal').textContent = tot.total; };
+// 闖關總分：①～④ 每回合得分＋⑤肺活量每次過關（秒數 ÷ 5）。每日聲音練習（氣聲↔扎實、繪聲繪音）不算。
+// 2026-12-21 老師決定：不要全班排行榜（不讓學生名字曝光），改成「我的最佳紀錄」，只有自己和老師看得到。
+const tot = { total: 0 };
 function addTotal(p) {
   if (!(p > 0)) return;
-  tot.total += p; tot.best = Math.min(420, Math.max(tot.best, p)); renderTotal();
-  report.total(p, tot.best);
+  tot.total += p; renderTotal(); report.total(p);
+}
+// 我的最佳紀錄（各關最佳＋闖關總分）
+function renderTotal() {
+  const r = g => { const x = state.rounds[g]; return x ? `${x.best} / ${full(g)}${x.sing ? `　＋唱準 ${x.sing}` : ''}<small>（玩了 ${x.n} 回合）</small>` : '<small>還沒玩過</small>'; };
+  $('myBest').innerHTML = [
+    ['① 聽音辨識', r('g1')], ['② 旋律形狀', r('g2')], ['③ 唱出音高', r('g3')], ['④ 聽見和弦', r('g4')],
+    ['⑤ 肺活量挑戰', state.best || state.scores.g6 ? `最長 ${state.best} 秒，過關 ${state.scores.g6 || 0} 次` : '<small>還沒玩過</small>'],
+    ['闖關總分', `${tot.total} 分`]
+  ].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('');
 }
 
 /* ================= 回合：每回合固定題數，最後顯示得分和星星 ================= */
@@ -709,6 +717,7 @@ function rEnd(g) {
     ...(counts ? [['闖關總分', `＋${p} 分（目前 ${tot.total} 分）`]] : [])
   ], [['再玩一回合', () => rStart(g)]]);
   report.round(g, a, f, state.rounds[g].best, BONUS[g] ? { sing: state.rounds[g].sing } : {});
+  renderTotal();
 }
 
 const TABS = {};
@@ -717,7 +726,7 @@ let tab = 'g1';
 function show(t) {
   stopLoop(); tab = t;
   document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== t);
-  $('boardBox').hidden = t === 'g5' || t === 'g7';           // 排行榜只在闖關頁出現
+  $('boardBox').hidden = t === 'g5' || t === 'g7';           // 「我的最佳紀錄」只在闖關頁出現
   $('g5cb').hidden = $('g7cb').hidden = true;                // 換頁時收起校正框
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   report.game(TABS[t]);
@@ -1334,7 +1343,7 @@ if (!configured) {
   const [{ initializeApp }, A, F] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')])
     .catch(() => { gate('連不上伺服器，請確認網路後重新整理。'); return new Promise(() => {}); });
   const fb = initializeApp(C), auth = A.getAuth(fb), db = F.getFirestore(fb);
-  let unsub = null, beat = null, unBoard = null;
+  let unsub = null, beat = null;
   // 還沒進入過：輸入名字和通關密語。密語只寫在 Firebase 的門禁規則裡，網頁原始碼看不到
   async function askToJoin(uid) {
     try {
@@ -1357,7 +1366,7 @@ if (!configured) {
   }
 
   A.onAuthStateChanged(auth, user => {
-    unsub?.(); unBoard?.(); unBoard = null; clearInterval(beat); report = NOOP;
+    unsub?.(); clearInterval(beat); report = NOOP;
     // 不需要帳號：自動用「匿名身分」登入，這台裝置的瀏覽器會記住這個身分
     if (!user) return A.signInAnonymously(auth).catch(e => gate('無法連線（' + esc(e.code) + '），請重新整理再試。'));
     const uid = user.uid, me = F.doc(db, 'students', uid);
@@ -1366,7 +1375,7 @@ if (!configured) {
     // 即時監看自己有沒有被核准：老師一核准就進入；老師一踢除就關閉
     unsub = F.onSnapshot(F.doc(db, 'allow', uid), async snap => {
       if (!snap.exists()) {
-        clearInterval(beat); report = NOOP; unBoard?.(); unBoard = null;
+        clearInterval(beat); report = NOOP;
         if (inside) { inside = false; return gate('密碼已過期，請重新跟老師要通關密語'); }
         return askToJoin(uid);
       }
@@ -1375,12 +1384,7 @@ if (!configured) {
       const name = snap.data().name || '同學';
       try {
         const d = await F.getDoc(me);
-        if (d.exists()) { const v = d.data(); Object.assign(state.scores, v.scores || {}); state.best = v.best || 0; state.rounds = v.rounds || {}; art.best = v.art?.best || 0; }
-      } catch {}
-      const myBoard = F.doc(db, 'board', uid);                // 排行榜＝闖關總分
-      try {
-        const d = await F.getDoc(myBoard);
-        if (d.exists()) { tot.total = d.data().total || 0; tot.best = d.data().best || 0; }
+        if (d.exists()) { const v = d.data(); Object.assign(state.scores, v.scores || {}); state.best = v.best || 0; state.rounds = v.rounds || {}; art.best = v.art?.best || 0; tot.total = v.total || 0; }
       } catch {}
       renderArt(); renderTotal();
       const save = p => F.setDoc(me, { name, lastSeen: F.serverTimestamp(), ...p }, { merge: true }).catch(() => {});
@@ -1389,14 +1393,9 @@ if (!configured) {
         score: g => save({ scores: { [g]: F.increment(1) } }),
         best: s => save({ best: s }),
         round: (g, p, f, best, extra = {}) => save({ rounds: { [g]: { last: p, best, full: f, n: F.increment(1), ...extra } } }),
-        art: best => save({ art: { best, n: F.increment(1) } }),          // 繪聲繪音：只給老師看，不進排行榜
-        total: (p, best) => F.setDoc(myBoard, { name, best, total: F.increment(p), at: F.serverTimestamp() }, { merge: true })
-          .catch(() => say(tab + 'm', '分數沒有存到排行榜，請重新整理再試', 'bad'))
+        art: best => save({ art: { best, n: F.increment(1) } }),          // 繪聲繪音：只給老師看
+        total: p => save({ total: F.increment(p) })                         // 闖關總分：存在自己的紀錄裡（只有自己和老師看得到）
       };
-      // 排行榜：闖關總分前 10 名，即時更新
-      unBoard = F.onSnapshot(F.query(F.collection(db, 'board'), F.orderBy('total', 'desc'), F.limit(10)), s => {
-        $('board').innerHTML = s.docs.map(d => `<li class="${d.id === uid ? 'me' : ''}">${esc(d.data().name)}　${Number(d.data().total) || 0} 分</li>`).join('') || '<li>還沒有人上榜，搶第一！</li>';
-      }, () => { $('board').innerHTML = '<li>排行榜暫時讀不到</li>'; });
       // 心跳：畫面開著時每 20 秒回報一次，老師後台據此判斷「線上」
       beat = setInterval(() => { if (document.visibilityState === 'visible') save({ game: TABS[tab], practiceSec: F.increment(20) }); }, 20000);
       openApp(name);
