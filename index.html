@@ -78,7 +78,7 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 #hp{margin:0 0 12px;padding:10px 16px;background:var(--card);border:3px solid var(--ink);border-radius:16px;font-weight:700}
 .choices button.right{background:var(--ok);color:#fff}
 .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.choices svg{width:100%;height:70px;display:block}
+.choices svg{width:100%;height:auto;aspect-ratio:220/140;display:block}
 .choices button{padding:10px}
 .meter{position:relative;height:64px;border:3px solid var(--ink);border-radius:14px;background:linear-gradient(90deg,var(--soft) 44%,color-mix(in srgb,var(--ok) 35%,var(--card)) 44% 56%,var(--soft) 56%);overflow:hidden}
 .meter i{position:absolute;top:8px;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:var(--red);border:3px solid var(--ink);left:50%;transition:left .08s}
@@ -102,6 +102,13 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 .ana p{font-weight:700;margin:10px 0 0}
 .ana .row{margin-bottom:0}
 .rec{color:var(--red);font-weight:900}
+/* ① 左右對應：第一個音在左、第二個音在右，三個按鈕固定排成一列（手機也不換行） */
+.ask{font-size:24px;font-weight:900;text-align:center;margin:10px 0 8px}
+.lr,.choices.lr3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.lr{margin-bottom:12px}
+.lr div{border:3px solid var(--ink);border-radius:16px;padding:10px;text-align:center;font-weight:700;background:var(--soft);transition:background .1s,transform .1s}
+.lr div.lit{background:var(--blue);color:#fff;transform:scale(1.05)}
+.lr .mid{border-style:dashed;display:grid;place-items:center;font-size:22px}
 .hues button{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%}
 .hues button.on{outline:4px solid var(--blue);outline-offset:3px}
 .boardbox{margin-top:16px;background:var(--card);border:3px solid var(--ink);border-radius:22px;padding:22px;box-shadow:0 6px 0 var(--ink)}
@@ -129,17 +136,23 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 
 <section class="panel" id="g1">
   <h2>聽音辨識</h2>
-  <p>會連續播放兩個音。第二個音比第一個音高、低，還是一樣？答對越多，兩個音會越接近。</p>
+  <p>會先後播放兩個音：<b>第一個音在左邊，第二個音在右邊</b>。答對越多，兩個音會越接近。</p>
   <div class="row">
     <button class="main" id="g1play">▶ 播放題目</button>
     <span>難度：<b id="g1lv">1</b></span>
     <span class="prog" id="g1prog"></span>
     <span class="score">得分 <span id="g1s">0</span></span>
   </div>
-  <div class="choices">
-    <button data-a="up">⬆ 比較高</button>
-    <button data-a="same">＝ 一樣</button>
-    <button data-a="down">⬇ 比較低</button>
+  <p class="ask">較高的那邊在哪裡？</p>
+  <div class="lr">
+    <div id="g1L">🔊 第一個音<br><small>（左邊）</small></div>
+    <div class="mid">？</div>
+    <div id="g1R">🔊 第二個音<br><small>（右邊）</small></div>
+  </div>
+  <div class="choices lr3">
+    <button data-a="down">⬅ 左邊較高</button>
+    <button data-a="same">＝ 一樣高</button>
+    <button data-a="up">右邊較高 ➡</button>
   </div>
   <p class="msg" id="g1m"></p>
   <div class="res" id="g1res" hidden></div>
@@ -424,7 +437,7 @@ async function startMic() {
   const c = ac(), an = c.createAnalyser();
   an.fftSize = 4096;
   c.createMediaStreamSource(s).connect(an);
-  return mic = { an, buf: new Float32Array(4096), stream: s };
+  return mic = { an, buf: new Float32Array(4096), stream: s, t0: performance.now() };
 }
 // YIN 音高偵測：回傳 { f: 頻率, tau: 週期（取樣點數） } 或 null
 function yin(b, sr) {
@@ -500,13 +513,23 @@ function closure(ft) {
 // 讀一次麥克風：回傳 null（沒聲音）或 { m: 音高(MIDI，可能是 null), ft: 原始線索, q: 閉合度 0~1, rms: 音量 }
 const hist = [];
 let qS = null, lastF0 = 200, heard = false;
-// 音量門檻（有「緩衝」）：聲音要大過 ON 才算開始發聲，小於 OFF 才算停。
-// 以前固定 0.012，太高：氣聲、唱到尾巴變小聲時會被當成「停了」。
-const ON = 0.005, OFF = 0.0035;
+// 音量門檻會「自動適應環境」（老師要求：輕輕的氣音就要收得到，不能逼學生大聲而傷到聲帶）
+//  noise＝環境噪音：麥克風剛打開時先聽 0.4 秒；之後遇到更安靜的瞬間馬上下修，
+//         有聲音時只會很慢地往上調（每 15 秒最多 ×2），所以持續發聲不會被當成噪音。
+//  門檻＝噪音的 2.5 倍，限制在 GATE_MIN～GATE_MAX：安靜的地方很輕的氣音也收得到，吵的地方最多和以前一樣。
+//  有「緩衝」：聲音要大過門檻才算開始，小於門檻的 70% 才算停。
+//  （歷史：最早固定 0.012；2026-12-21 改成固定 0.005；同日老師說氣音還是要很大聲，改成現在這樣）
+const GATE_MIN = 0.0012, GATE_MAX = 0.005;
+let noise = null, lastL = 0;
+const gateOn = () => Math.min(GATE_MAX, Math.max(GATE_MIN, (noise ?? 0) * 2.5));
 function listen() {
   const b = mic.buf; mic.an.getFloatTimeDomainData(b);
   let rms = 0; for (const v of b) rms += v * v; rms = Math.sqrt(rms / b.length);
-  heard = rms >= (heard ? OFF : ON);
+  const now = performance.now(), dt = Math.min(0.1, (now - lastL) / 1000); lastL = now;
+  if (now - mic.t0 < 400) { if (rms > 0) noise = Math.max(noise ?? 0, rms); hist.length = 0; return null; }   // 先聽環境
+  if (rms > 0) noise = Math.max(0.0002, Math.min(rms, (noise ?? rms) * 2 ** (dt / 15)));
+  const on = gateOn();
+  heard = rms >= (heard ? on * 0.7 : on);
   if (!heard) { hist.length = 0; qS = null; return null; }
   const sr = ac().sampleRate, r = yin(b.subarray(0, 2048), sr);
   let m = null;
@@ -704,7 +727,15 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.da
 /* ================= ① 聽音辨識 ================= */
 let q1 = null, lv = 1, streak = 0;
 const GAPS = { 1: [5, 12], 2: [2, 4], 3: [1, 2] };
-const KIND = { up: '比較高', down: '比較低', same: '一樣' };
+const KIND = { up: '右邊較高', down: '左邊較高', same: '一樣高' };   // up＝第二個音（右邊）較高
+// 播放兩個音，同時讓左邊、右邊的框亮起來，學生看得出哪個音是哪一邊
+async function playPair(notes) {
+  await playSeq(notes, 0.8);
+  [['g1L', 0], ['g1R', 800]].forEach(([id, ms]) => {
+    setTimeout(() => $(id).classList.add('lit'), ms);
+    setTimeout(() => $(id).classList.remove('lit'), ms + 750);
+  });
+}
 RESET.g1 = () => { q1 = null; lv = 1; streak = 0; $('g1lv').textContent = 1; say('g1m', '按「播放題目」開始'); };
 $('g1play').onclick = () => {
   if (rd.g1.done) return;
@@ -716,7 +747,7 @@ $('g1play').onclick = () => {
     q1 = { kind, notes: [first, kind === 'same' ? first : kind === 'up' ? first + gap : first - gap] };
     say('g1m', '請作答（可以再按播放多聽幾次）');
   }
-  playSeq(q1.notes.map(n => n + sh()), 0.8);
+  playPair(q1.notes.map(n => n + sh()));
 };
 document.querySelectorAll('#g1 [data-a]').forEach(b => b.onclick = () => {
   if (rd.g1.done) return;
@@ -727,7 +758,7 @@ document.querySelectorAll('#g1 [data-a]').forEach(b => b.onclick = () => {
     if (streak >= 3 && lv < 3) { lv++; streak = 0; $('g1lv').textContent = lv; }
     say('g1m', '答對了！' + more, 'good');
   } else {
-    streak = 0; playSeq(q1.notes.map(n => n + sh()), 0.8);
+    streak = 0; playPair(q1.notes.map(n => n + sh()));
     say('g1m', `答案是「${KIND[q1.kind]}」，再聽一次。` + more, 'bad');
   }
   q1 = null; rNext('g1');
@@ -742,10 +773,14 @@ const SHAPES = [
 ];
 const PENTA = [57, 60, 62, 64, 67, 69, 72, 74, 76];
 let q2 = null, n2 = 4, sing2 = null, g2fin = null;      // sing2：答對後可以唱的那一題
-function shapeSvg(d) {
-  let y = 0; const ys = [0, ...d.map(s => y -= s)], min = Math.min(...ys), max = Math.max(...ys);
-  const pts = ys.map((v, i) => [20 + i * 160 / d.length, 10 + (v - min) / (max - min || 1) * 50]);
-  return `<svg viewBox="0 0 200 70"><polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${d.length > 3 ? 7 : 8}" fill="#e63e6d"/>`).join('')}</svg>`;
+// 畫旋律：照「真實音高」等比例畫（像五線譜，越高的音畫得越高；三個選項用同一把尺），每個點標音名
+const PNAME = { 57: '低La', 60: 'Do', 62: 'Re', 64: 'Mi', 67: 'Sol', 69: 'La', 72: '高Do', 74: '高Re', 76: '高Mi' };
+function shapeSvg(notes) {
+  const W = 220, top = 22, bot = 128, Y = m => top + (76 - m) / (76 - 57) * (bot - top);
+  const pts = notes.map((m, i) => [24 + i * (W - 48) / (notes.length - 1), Y(m)]);
+  const lines = PENTA.map(m => `<line x1="6" x2="${W - 6}" y1="${Y(m)}" y2="${Y(m)}" stroke="currentColor" stroke-opacity=".13" stroke-width="1"/>`).join('');
+  const labels = pts.map((p, i) => `<text x="${p[0]}" y="${p[1] - 11}" font-size="11" font-weight="700" text-anchor="middle" fill="currentColor">${PNAME[notes[i]]}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} 140">${lines}<polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="6.5" fill="#e63e6d"/>`).join('')}${labels}</svg>`;
 }
 // 依形狀產生旋律：每步走 1～2 個五聲音階的音，而且整段一定落在 57～76 之內（不會被擠成同一個音）
 function melodyFor(d) {
@@ -774,9 +809,9 @@ function newQ2() {
       if (!seen.has(key)) { seen.add(key); opts.push({ d, n: d.map(s => s > 0 ? '↗' : '↘').join('') }); }
     }
   }
-  const ans = rand(3);
-  q2 = { ans, opts, notes: melodyFor(opts[ans].d) };
-  $('g2c').innerHTML = opts.map((o, k) => `<button data-k="${k}">${shapeSvg(o.d)}${o.n}</button>`).join('');
+  const ans = rand(3), mel = opts.map(o => melodyFor(o.d));   // 每個選項都有自己的真實音高
+  q2 = { ans, opts, notes: mel[ans] };
+  $('g2c').innerHTML = opts.map((o, k) => `<button data-k="${k}">${shapeSvg(mel[k])}${o.n}</button>`).join('');
   $('g2c').querySelectorAll('button').forEach(b => b.onclick = () => {
     if (!q2 || rd.g2.done) return;
     const more = rd.g2.q < ROUNDS.g2 ? '按「播放旋律」聽下一題' : '';
@@ -869,7 +904,7 @@ $('g2mic').onclick = async () => {
       text = `差一點！${bad.join('；')}。（100 音分＝半音）聽聽自己的錄音，再唱一次看看！`;
     }
     $('g2sm').textContent = ok ? '' : '可以再按「🎤 唱唱看」重唱，或按「下一題」。';
-    showAna('g2ana', notes.map((n, i) => ({ label: `${i + 1}. ${nameOf(n)}`, c: dev[i] })), TOL2, text, url,
+    showAna('g2ana', notes.map((n, i) => ({ label: `${i + 1}. ${PNAME[sing2.notes[i]]}`, c: dev[i] })), TOL2, text, url,
       [['🔊 聽正確旋律', () => playSeq(notes)]]);
   };
   runLoop(dt => {
@@ -1042,7 +1077,7 @@ $('g5mic').onclick = async () => {
 async function calibrate(g) {
   const msg = g + 'm', box = $(g + 'cb');
   if (!await needMic(msg)) return;
-  const steps = [['b', '用「氣聲」說「哈——」（像嘆氣，很多氣），持續 3 秒'], ['s', '用「扎實」的聲音唱「啊——」（像大聲喊人），持續 3 秒']];
+  const steps = [['b', '用「氣聲」說「哈——」（像嘆氣，很多氣），持續 3 秒'], ['s', '用清楚、集中的聲音唱「啊——」，不用大聲，持續 3 秒']];
   const got = {}; let i = 0, H = [], T = [], t = 0, idle = 0;
   const med = a => a.sort((x, y) => x - y)[a.length >> 1];
   const draw = (hint = '') => {
@@ -1058,7 +1093,7 @@ async function calibrate(g) {
     got[steps[i][0]] = { hnr: med(H), h12: med(T) };
     i++; H = []; T = []; t = 0;
     if (i < steps.length) { draw(); return; }
-    if (got.s.hnr - got.b.hnr <= 2 && got.b.h12 - got.s.h12 <= 2) { done('⚠ 兩種聲音分不太出來。氣聲要「更多氣」，扎實聲要「更集中、更響」，請再按一次「校正我的聲音」', true); return false; }
+    if (got.s.hnr - got.b.hnr <= 2 && got.b.h12 - got.s.h12 <= 2) { done('⚠ 兩種聲音分不太出來。氣聲要「更多氣」，扎實聲要「更清楚、更集中」（不用大聲），請再按一次「校正我的聲音」', true); return false; }
     cal = got; qS = null;
     try { localStorage.setItem('voiceCal3', JSON.stringify(cal)); } catch {}
     drawZones(); done('✓ 校正完成！可以開始了'); return false;
