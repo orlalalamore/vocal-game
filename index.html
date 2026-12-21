@@ -90,6 +90,22 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 .tones div{flex:1 1 120px;border:3px solid var(--ink);border-radius:16px;padding:12px;text-align:center;font-weight:700;background:var(--soft)}
 .tones div.found{background:var(--ok);color:#fff}
 .note{font-size:14px;margin-top:12px}
+.navlabel{align-self:center;font-weight:900;margin-inline-start:10px}
+/* 校正指令：放在遊戲說明正下方，字大、顏色明顯 */
+.calbox{margin:10px 0;padding:14px 18px;border:3px solid var(--blue);border-radius:16px;background:color-mix(in srgb,var(--blue) 12%,var(--card));font-weight:700;font-size:20px}
+.calbox small{display:block;font-size:15px;font-weight:400;margin-top:4px}
+.calbox .cbar{height:16px;border:2px solid var(--ink);border-radius:8px;overflow:hidden;background:var(--card);margin-top:8px}
+.calbox .cbar b{display:block;height:100%;width:0;background:var(--blue)}
+/* 錄音回放＋音準分析（② ③） */
+.ana{margin-top:12px;border:3px solid var(--ink);border-radius:18px;padding:14px;background:var(--soft)}
+.ana canvas{width:100%;height:200px;display:block;background:#fff;border:2px solid var(--ink);border-radius:12px}
+.ana p{font-weight:700;margin:10px 0 0}
+.ana .row{margin-bottom:0}
+.rec{color:var(--red);font-weight:900}
+.hues button{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%}
+.hues button.on{outline:4px solid var(--blue);outline-offset:3px}
+.boardbox{margin-top:16px;background:var(--card);border:3px solid var(--ink);border-radius:22px;padding:22px;box-shadow:0 6px 0 var(--ink)}
+.boardbox h2{margin:0 0 4px;font-size:26px}
 </style>
 <div id="timbreRow">
   <span>題目聲音：</span>
@@ -102,10 +118,11 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
   <button role="tab" data-tab="g1">① 聽音辨識</button>
   <button role="tab" data-tab="g2">② 旋律形狀</button>
   <button role="tab" data-tab="g3">③ 唱出音高</button>
-  <button role="tab" data-tab="g4">④ 聽和弦哼歌</button>
-  <button role="tab" data-tab="g5">⑤ 氣聲↔扎實</button>
-  <button role="tab" data-tab="g6">⑥ 肺活量挑戰</button>
-  <button role="tab" data-tab="g7">⑦ 繪聲繪音</button>
+  <button role="tab" data-tab="g4">④ 聽見和弦</button>
+  <button role="tab" data-tab="g6">⑤ 肺活量挑戰</button>
+  <span class="navlabel">每日聲音練習（不計入總分）：</span>
+  <button role="tab" data-tab="g5">🌬 氣聲↔扎實</button>
+  <button role="tab" data-tab="g7">🎨 繪聲繪音</button>
 </nav>
 <main>
 <p id="hp">🎧 請盡量戴耳機玩！題目聲音會聽得比較清楚，麥克風也不會把喇叭的聲音當成你的聲音，分數會更準。</p>
@@ -130,7 +147,13 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 
 <section class="panel" id="g2" hidden>
   <h2>旋律形狀</h2>
-  <p>聽一段四個音的旋律，選出它「長什麼樣子」：往上走、往下走，還是先上後下？</p>
+  <p>聽一段旋律，選出它「長什麼樣子」：往上走、往下走，還是先上後下？答對以後可以挑戰把旋律唱出來，唱準了每題再加 2 分（不唱也不會扣分）！</p>
+  <div class="row" id="n2">
+    <span>旋律長度：</span>
+    <button data-n="4" class="on">4 個音</button>
+    <button data-n="5">5 個音</button>
+    <button data-n="6">6 個音</button>
+  </div>
   <div class="row">
     <button class="main" id="g2play">▶ 播放旋律</button>
     <span class="prog" id="g2prog"></span>
@@ -138,12 +161,22 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
   </div>
   <div class="choices" id="g2c"></div>
   <p class="msg" id="g2m"></p>
+  <div class="ana" id="g2sing" hidden>
+    <div class="row" style="margin-top:0">
+      <button class="main" id="g2mic">🎤 唱唱看（唱準 +2 分）</button>
+      <button id="g2again">🔊 再聽一次旋律</button>
+      <button id="g2stop" hidden>⏹ 唱完了</button>
+      <button id="g2next">下一題 ➜</button>
+    </div>
+    <p id="g2sm">用「啦」把剛剛的旋律唱一次。唱完停下來，就會自動分析。</p>
+    <div id="g2ana" hidden></div>
+  </div>
   <div class="res" id="g2res" hidden></div>
 </section>
 
 <section class="panel" id="g3" hidden>
   <h2>唱出音高</h2>
-  <p>先聽目標音，再按「開始唱」對著麥克風唱「啦——」。圓點停在綠色區域一秒就過關。唱高八度或低八度也算對。</p>
+  <p>先聽目標音，再按「開始唱」對著麥克風唱「啦——」。圓點停在綠色區域一秒就過關。唱高八度或低八度也算對。唱完可以回放自己的聲音，看看比目標音高還是低。</p>
   <div class="row">
     <label>音域
       <select id="range">
@@ -163,11 +196,12 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
   <div class="meter"><span style="left:8px">偏低</span><span style="right:8px">偏高</span><i id="g3dot"></i></div>
   <div class="hold"><b id="g3hold"></b></div>
   <p class="msg" id="g3m"></p>
+  <div class="ana" id="g3ana" hidden></div>
   <div class="res" id="g3res" hidden></div>
 </section>
 
 <section class="panel" id="g4" hidden>
-  <h2>聽和弦哼歌</h2>
+  <h2>聽見和弦</h2>
   <p>聽一個和弦，然後一個一個把裡面的音哼出來。根音、三音、五音全部找到就過關。</p>
   <div class="row">
     <button class="main" id="g4play">▶ 播放和弦</button>
@@ -198,6 +232,7 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 <section class="panel" id="g5" hidden>
   <h2>氣聲 ↔ 扎實</h2>
   <p>持續發「啊——」不要中斷，從氣聲（帶很多氣、像嘆氣）慢慢變成扎實的聲音，或反過來。圓點越靠左越多氣，越靠右越扎實。</p>
+  <div class="calbox" id="g5cb" hidden></div>
   <div class="row">
     <button id="m5a" class="on">氣聲 → 扎實</button>
     <button id="m5b">扎實 → 氣聲</button>
@@ -252,12 +287,14 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 </style>
 <section class="panel" id="g7" hidden>
   <h2>繪聲繪音</h2>
-  <p>聲門閉合越扎實，顏色越深；越輕柔、越像氣音，顏色越淺。</p>
+  <p>聲門閉合越扎實，顏色越深；越輕柔、越像氣音，顏色越淺。先選一個你喜歡的顏色！</p>
+  <div class="calbox" id="g7cb" hidden></div>
   <div class="row">
-    <button id="m7a" class="on">🎯 跟著漸層唱（計分）</button>
+    <button id="m7a" class="on">🎯 跟著漸層唱</button>
     <button id="m7b">🖌 自由作畫</button>
     <button id="g7cal">校正我的聲音</button>
   </div>
+  <div class="row hues" id="hues"><span>畫筆顏色：</span></div>
   <p id="g7help"></p>
   <div class="row">
     <button class="main" id="g7go">🎤 開始</button>
@@ -273,17 +310,21 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
       <div class="stat"><span>靈敏度</span>
         <select id="sens"><option value="1">低</option><option value="1.5">中</option><option value="2.2">高</option></select></div>
       <div class="stat"><span>本局分數</span><b id="g7pts">0</b></div>
-      <div class="stat"><span>我的最佳／總積分</span><span><b id="g7best">0</b>／<b id="g7total">0</b></span></div>
-      <h3 style="margin:14px 0 0">全班總積分排行榜</h3>
-      <ol id="board"><li>試玩模式沒有排行榜</li></ol>
+      <div class="stat"><span>我的最佳</span><b id="g7best">0</b></div>
     </div>
   </div>
   <p class="msg" id="g7m"></p>
   <div class="res" id="g7res" hidden></div>
-  <p class="note">每台裝置第一次玩要先按「校正我的聲音」（和 ⑤ 共用）。如果顏色變化太小，把「靈敏度」調高；如果亂跳，就調低。</p>
+  <p class="note">每台裝置第一次玩要先按「校正我的聲音」（和「氣聲↔扎實」共用）。如果顏色變化太小，把「靈敏度」調高；如果亂跳，就調低。</p>
 </section>
 
-<p class="note">需要麥克風的遊戲：③④⑤⑥⑦。第一次使用時，瀏覽器會詢問能不能用麥克風，請按「允許」。</p>
+<section class="boardbox" id="boardBox">
+  <h2>🏆 全班闖關總分排行榜</h2>
+  <p>我的闖關總分：<b id="myTotal">0</b> 分<br><small>①～④ 每玩完一回合，得分就加進總分；⑤ 肺活量每過一關，加「秒數 ÷ 5」分。每日聲音練習不計入總分。</small></p>
+  <ol id="board"><li>試玩模式沒有排行榜</li></ol>
+</section>
+
+<p class="note">需要麥克風的遊戲：③④⑤ 和每日聲音練習。第一次使用時，瀏覽器會詢問能不能用麥克風，請按「允許」。</p>
 </main>
 </div>
 
@@ -383,7 +424,7 @@ async function startMic() {
   const c = ac(), an = c.createAnalyser();
   an.fftSize = 4096;
   c.createMediaStreamSource(s).connect(an);
-  return mic = { an, buf: new Float32Array(4096) };
+  return mic = { an, buf: new Float32Array(4096), stream: s };
 }
 // YIN 音高偵測：回傳 { f: 頻率, tau: 週期（取樣點數） } 或 null
 function yin(b, sr) {
@@ -483,7 +524,7 @@ const fold = cents => ((cents % 1200) + 1800) % 1200 - 600;
 
 // 同一時間只跑一個麥克風迴圈
 let loop = null;
-const stopLoop = () => { if (loop) cancelAnimationFrame(loop); loop = null; };
+const stopLoop = () => { if (loop) cancelAnimationFrame(loop); loop = null; recCancel(); };
 function runLoop(step) {
   stopLoop(); let last = performance.now();
   const f = now => { const dt = Math.min(0.1, (now - last) / 1000); last = now; if (step(dt) !== false) loop = requestAnimationFrame(f); else loop = null; };
@@ -496,27 +537,115 @@ async function needMic(msgId) {
 
 function say(id, text, kind = '') { const e = $(id); e.textContent = text; e.className = 'msg ' + kind; }
 
+/* ================= 錄音＋回放＋音準分析（② ③ 共用） ================= */
+// 錄音：用瀏覽器內建的 MediaRecorder 錄下麥克風；同一時間只錄一段
+let rec = null, myAudio = null;
+function recStart() {
+  recCancel();
+  if (typeof MediaRecorder === 'undefined' || !mic?.stream) return;
+  try {
+    const r = new MediaRecorder(mic.stream), chunks = [];
+    r.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    r.start(); rec = { r, chunks };
+  } catch { rec = null; }
+}
+// 停止錄音，回傳可以播放的網址（不支援錄音的瀏覽器回傳 null）
+function recStop() {
+  const cur = rec; rec = null;
+  return new Promise(res => {
+    if (!cur || cur.r.state === 'inactive') return res(null);
+    cur.r.onstop = () => res(URL.createObjectURL(new Blob(cur.chunks, { type: cur.r.mimeType || 'audio/webm' })));
+    cur.r.stop();
+  });
+}
+function recCancel() { if (rec && rec.r.state !== 'inactive') { rec.r.onstop = null; rec.r.stop(); } rec = null; }
+function playMine(url) {
+  if (!url) return;
+  myAudio?.pause(); myAudio = new Audio(url); myAudio.play().catch(() => {});
+}
+// 「唱完了沒」：唱過一段聲音之後，安靜超過 1.5 秒才算唱完（中間換氣、短暫停頓不會被切掉）
+const SILENT_END = 1.5;
+const cents = c => `${Math.abs(Math.round(c))} 音分`;
+const howFar = c => Math.abs(c) < 15 ? '幾乎完全準' : Math.abs(c) < 40 ? (c > 0 ? '有一點點偏高' : '有一點點偏低') : c > 0 ? '偏高' : '偏低';
+// 音準圖：中間的線＝目標音，綠色帶＝算唱準的範圍；線在上面＝偏高，在下面＝偏低
+// cols：[{ label: 音名, c: 偏差音分（null＝沒唱到）, pts: [[x 0~1, 偏差音分], …]（③ 的連續曲線用） }]
+function drawPitch(cv, cols, tol) {
+  const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  cv.width = Math.round((r.width || 600) * dpr); cv.height = Math.round((r.height || 200) * dpr);
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, L = 52 * dpr, top = 14 * dpr, bot = H - 26 * dpr;
+  const R = 150, Y = c => top + (bot - top) * (0.5 - Math.max(-R, Math.min(R, c)) / (2 * R));
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(31,157,85,.2)'; g.fillRect(L, Y(tol), W - L, Y(-tol) - Y(tol));
+  g.strokeStyle = '#1f9d55'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(W, Y(0)); g.stroke();
+  g.font = `${13 * dpr}px sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillStyle = '#e63e6d'; g.fillText('偏高', 6 * dpr, Y(R * 0.75));
+  g.fillStyle = '#1f9d55'; g.fillText('目標', 6 * dpr, Y(0));
+  g.fillStyle = '#3a6df0'; g.fillText('偏低', 6 * dpr, Y(-R * 0.75));
+  const cw = (W - L) / cols.length;
+  cols.forEach((col, i) => {
+    const x0 = L + i * cw;
+    if (i) { g.strokeStyle = '#ddd'; g.lineWidth = dpr; g.beginPath(); g.moveTo(x0, top); g.lineTo(x0, bot); g.stroke(); }
+    g.fillStyle = '#444'; g.textAlign = 'center'; g.fillText(col.label, x0 + cw / 2, H - 12 * dpr);
+    if (col.pts) {                                      // 連續曲線（③）
+      g.lineWidth = 4 * dpr; g.lineCap = 'round';
+      for (let k = 1; k < col.pts.length; k++) {
+        const [xa, ca] = col.pts[k - 1], [xb, cb] = col.pts[k];
+        if (ca == null || cb == null) continue;
+        g.strokeStyle = Math.abs(cb) <= tol ? '#1f9d55' : cb > 0 ? '#e63e6d' : '#3a6df0';
+        g.beginPath(); g.moveTo(x0 + xa * cw, Y(ca)); g.lineTo(x0 + xb * cw, Y(cb)); g.stroke();
+      }
+    } else if (col.c == null) {
+      g.fillStyle = '#999'; g.fillText('沒唱到', x0 + cw / 2, Y(0) - 16 * dpr);
+    } else {                                            // 每個音一個點（②）
+      const y = Y(col.c), ok = Math.abs(col.c) <= tol;
+      g.fillStyle = ok ? '#1f9d55' : col.c > 0 ? '#e63e6d' : '#3a6df0';
+      g.beginPath(); g.arc(x0 + cw / 2, y, 9 * dpr, 0, 7); g.fill();
+      g.fillStyle = '#1b1b1b'; g.fillText((col.c > 0 ? '+' : '') + Math.round(col.c), x0 + cw / 2, y + (col.c > 0 ? 20 : -20) * dpr);
+    }
+  });
+}
+// 顯示分析區：圖＋文字＋「聽我的錄音」等按鈕
+function showAna(boxId, cols, tol, text, url, extra = []) {
+  const box = $(boxId);
+  box.hidden = false;
+  box.innerHTML = `<canvas></canvas><p>${text}</p><div class="row">${url ? '<button class="main">▶ 聽我的錄音</button>' : '<span>（這個瀏覽器不支援錄音回放）</span>'}${extra.map(b => `<button>${b[0]}</button>`).join('')}</div>`;
+  const btns = [...box.querySelectorAll('button')];
+  if (url) btns.shift().onclick = () => playMine(url);
+  btns.forEach((b, i) => b.onclick = extra[i][1]);
+  drawPitch(box.querySelector('canvas'), cols, tol);
+}
+
 /* ================= 分數與回報（給老師後台） ================= */
 const state = { scores: { g6: 0 }, best: 0, rounds: {} };
-const NOOP = { game() {}, score() {}, best() {}, art() {}, round() {} };
+const NOOP = { game() {}, score() {}, best() {}, art() {}, round() {}, total() {} };
 let report = NOOP;     // 登入後換成真的回報
 const renderScores = () => { $('g6s').textContent = state.scores.g6 || 0; $('g6best').textContent = state.best; };
 function addScore(g) { state.scores[g] = (state.scores[g] || 0) + 1; renderScores(); report.score(g); }
+// 闖關總分（排行榜）：①～④ 每回合得分＋⑤肺活量每次過關（秒數 ÷ 5）。每日聲音練習（氣聲↔扎實、繪聲繪音）不算。
+const tot = { total: 0, best: 0 };
+const renderTotal = () => { $('myTotal').textContent = tot.total; };
+function addTotal(p) {
+  if (!(p > 0)) return;
+  tot.total += p; tot.best = Math.min(420, Math.max(tot.best, p)); renderTotal();
+  report.total(p, tot.best);
+}
 
 /* ================= 回合：每回合固定題數，最後顯示得分和星星 ================= */
 // ★ 想改題數，改這裡就好（④ 每題有 3 個音，每找到一個音得 1 分）
 const ROUNDS = { g1: 10, g2: 10, g3: 5, g4: 3, g5: 4 };
 const PER = { g1: 1, g2: 1, g3: 1, g4: 3, g5: 1 };          // 每題最多幾分
-const full = g => ROUNDS[g] * PER[g];
+const BONUS = { g2: 2 };                                     // ② 答對後唱準，每題額外加分（只加分，不算進滿分）
+const full = g => ROUNDS[g] * PER[g];                        // 滿分只算答題；星星也只看答題
 const rd = {};
 const RESET = {};                                            // 各遊戲「重新開始」要做的事
 function rStart(g) {
-  stopLoop(); rd[g] = { q: 1, pts: 0, done: false };
+  stopLoop(); rd[g] = { q: 1, pts: 0, bonus: 0, done: false };
   $(g + 'res').hidden = true; RESET[g]?.(); rShow(g);
 }
 function rShow(g) {
   $(g + 'prog').textContent = `第 ${rd[g].q} / ${ROUNDS[g]} 題`;
-  $(g + 's').textContent = `${rd[g].pts} / ${full(g)}`;
+  const b = rd[g].bonus;
+  $(g + 's').textContent = `${rd[g].pts - b} / ${full(g)}` + (b ? `　＋唱準 ${b}` : '');
 }
 const rPoint = (g, n = 1) => { rd[g].pts += n; rShow(g); };
 // 進入下一題；已經是最後一題就結束回合（回傳 false）
@@ -542,16 +671,21 @@ function card(g, stars, head, rows, btns) {
 const UNIT = { g1: '答對', g2: '答對', g3: '唱對', g4: '找到和弦音', g5: '成功轉換' };
 function rEnd(g) {
   stopLoop(); rd[g].done = true;
-  const p = rd[g].pts, f = full(g), ratio = p / f;
-  const prev = state.rounds[g]?.best || 0;
-  state.rounds[g] = { best: Math.max(prev, p), n: (state.rounds[g]?.n || 0) + 1 };
-  card(g, starOf(ratio), `這回合完成！得分 <span class="big">${p}</span> / ${f}<br>${wordOf(ratio)}`, [
-    [UNIT[g], `${p} / ${f}`],
+  // p＝這回合全部得分（含唱準加分，加進闖關總分）；a＝答題得分（星星、正確率、最佳紀錄都只看這個）
+  const p = rd[g].pts, b = rd[g].bonus, a = p - b, f = full(g), ratio = a / f;
+  const prev = state.rounds[g]?.best || 0, prevSing = state.rounds[g]?.sing || 0;
+  state.rounds[g] = { best: Math.max(prev, a), n: (state.rounds[g]?.n || 0) + 1, ...(BONUS[g] ? { sing: Math.max(prevSing, b) } : {}) };
+  const counts = g !== 'g5';                                 // 氣聲↔扎實是每日練習，不計入闖關總分
+  if (counts) addTotal(p);
+  card(g, starOf(ratio), `這回合完成！得分 <span class="big">${a}</span> / ${f}${b ? `　＋ 唱準加分 <span class="big">${b}</span>` : ''}<br>${wordOf(ratio)}${b ? ' 還唱得很準！' : ''}`, [
+    [UNIT[g], `${a} / ${f}`],
+    ...(BONUS[g] ? [['唱準加分', b ? `＋${b} 分　🎤` : '這回合沒有唱（答對後唱準，每題 ＋2）']] : []),
     ['正確率', pct(ratio)],
-    ['我的最佳', `${state.rounds[g].best} / ${f}${p > prev ? '　🎉 新紀錄！' : ''}`],
-    ['已玩回合', `${state.rounds[g].n} 回`]
+    ['我的最佳', `${state.rounds[g].best} / ${f}${a > prev ? '　🎉 新紀錄！' : ''}`],
+    ['已玩回合', `${state.rounds[g].n} 回`],
+    ...(counts ? [['闖關總分', `＋${p} 分（目前 ${tot.total} 分）`]] : [])
   ], [['再玩一回合', () => rStart(g)]]);
-  report.round(g, p, f, state.rounds[g].best);
+  report.round(g, a, f, state.rounds[g].best, BONUS[g] ? { sing: state.rounds[g].sing } : {});
 }
 
 const TABS = {};
@@ -560,6 +694,8 @@ let tab = 'g1';
 function show(t) {
   stopLoop(); tab = t;
   document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== t);
+  $('boardBox').hidden = t === 'g5' || t === 'g7';           // 排行榜只在闖關頁出現
+  $('g5cb').hidden = $('g7cb').hidden = true;                // 換頁時收起校正框
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   report.game(TABS[t]);
 }
@@ -598,62 +734,210 @@ document.querySelectorAll('#g1 [data-a]').forEach(b => b.onclick = () => {
 });
 
 /* ================= ② 旋律形狀 ================= */
+// 4 個音：原本 6 種有名字的形狀；5、6 個音：隨機產生上下形狀，用箭頭表示（不會有相同的音連在一起）
 const SHAPES = [
   { n: '一路往上', d: [1, 1, 1] }, { n: '一路往下', d: [-1, -1, -1] },
   { n: '先上後下', d: [1, 1, -1] }, { n: '先下後上', d: [-1, -1, 1] },
   { n: '上下上', d: [1, -1, 1] }, { n: '下上下', d: [-1, 1, -1] }
 ];
 const PENTA = [57, 60, 62, 64, 67, 69, 72, 74, 76];
-let q2 = null;
+let q2 = null, n2 = 4, sing2 = null, g2fin = null;      // sing2：答對後可以唱的那一題
 function shapeSvg(d) {
   let y = 0; const ys = [0, ...d.map(s => y -= s)], min = Math.min(...ys), max = Math.max(...ys);
-  const pts = ys.map((v, i) => [20 + i * 53, 10 + (v - min) / (max - min || 1) * 50]);
-  return `<svg viewBox="0 0 200 70"><polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="8" fill="#e63e6d"/>`).join('')}</svg>`;
+  const pts = ys.map((v, i) => [20 + i * 160 / d.length, 10 + (v - min) / (max - min || 1) * 50]);
+  return `<svg viewBox="0 0 200 70"><polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${d.length > 3 ? 7 : 8}" fill="#e63e6d"/>`).join('')}</svg>`;
 }
+// 依形狀產生旋律：每步走 1～2 個五聲音階的音，而且整段一定落在 57～76 之內（不會被擠成同一個音）
+function melodyFor(d) {
+  const steps = d.map(s => s * (1 + rand(2)));
+  const span = () => { let y = 0, lo = 0, hi = 0; for (const s of steps) { y += s; lo = Math.min(lo, y); hi = Math.max(hi, y); } return [lo, hi]; };
+  let [lo, hi] = span();
+  while (hi - lo > PENTA.length - 1) { const k = steps.findIndex(s => Math.abs(s) > 1); steps[k] = Math.sign(steps[k]); [lo, hi] = span(); }
+  let i = -lo + rand(PENTA.length - (hi - lo));
+  const notes = [PENTA[i]];
+  for (const s of steps) notes.push(PENTA[i += s]);
+  return notes;
+}
+document.querySelectorAll('#n2 button').forEach(b => b.onclick = () => {
+  n2 = +b.dataset.n;
+  document.querySelectorAll('#n2 button').forEach(x => x.className = x === b ? 'on' : '');
+  if (q2) { q2 = null; $('g2c').innerHTML = ''; }
+  if (!sing2) say('g2m', `旋律改成 ${n2} 個音，按「播放旋律」開始`);
+});
 function newQ2() {
-  const ans = rand(SHAPES.length);
-  const opts = [ans]; while (opts.length < 3) { const k = rand(SHAPES.length); if (!opts.includes(k)) opts.push(k); }
-  opts.sort(() => Math.random() - 0.5);
-  let i = 3 + rand(3); const notes = [PENTA[i]];
-  for (const s of SHAPES[ans].d) { i = Math.max(0, Math.min(PENTA.length - 1, i + s * (1 + rand(2)))); notes.push(PENTA[i]); }
-  q2 = { ans, notes };
-  $('g2c').innerHTML = opts.map(k => `<button data-k="${k}">${shapeSvg(SHAPES[k].d)}${SHAPES[k].n}</button>`).join('');
+  let opts;
+  if (n2 === 4) opts = [...SHAPES].sort(() => Math.random() - 0.5).slice(0, 3);
+  else {
+    const seen = new Set(); opts = [];
+    while (opts.length < 3) {
+      const d = Array.from({ length: n2 - 1 }, () => rand(2) ? 1 : -1), key = d.join();
+      if (!seen.has(key)) { seen.add(key); opts.push({ d, n: d.map(s => s > 0 ? '↗' : '↘').join('') }); }
+    }
+  }
+  const ans = rand(3);
+  q2 = { ans, opts, notes: melodyFor(opts[ans].d) };
+  $('g2c').innerHTML = opts.map((o, k) => `<button data-k="${k}">${shapeSvg(o.d)}${o.n}</button>`).join('');
   $('g2c').querySelectorAll('button').forEach(b => b.onclick = () => {
     if (!q2 || rd.g2.done) return;
     const more = rd.g2.q < ROUNDS.g2 ? '按「播放旋律」聽下一題' : '';
     $('g2c').querySelector(`[data-k="${q2.ans}"]`).classList.add('right');      // 標出正確答案
-    if (+b.dataset.k === q2.ans) { rPoint('g2'); say('g2m', '答對了！' + more, 'good'); }
-    else { playSeq(q2.notes.map(n => n + sh())); say('g2m', `答案是「${SHAPES[q2.ans].n}」（綠色那個）。` + more, 'bad'); }
-    q2 = null; rNext('g2');
+    if (+b.dataset.k === q2.ans) { rPoint('g2'); say('g2m', '答對了！要不要挑戰把旋律唱出來？唱準再加 2 分', 'good'); openSing(q2.notes); }
+    else { playSeq(q2.notes.map(n => n + sh())); say('g2m', `答案是「${q2.opts[q2.ans].n}」（綠色那個）。` + more, 'bad'); rNext('g2'); }
+    q2 = null;
   });
 }
-RESET.g2 = () => { q2 = null; $('g2c').innerHTML = ''; say('g2m', '按「播放旋律」開始'); };
-$('g2play').onclick = () => { if (rd.g2.done) return; if (!q2) { newQ2(); say('g2m', ''); } playSeq(q2.notes.map(n => n + sh())); };
+// 答對以後：唱唱看（可以不唱，直接按「下一題」）
+function openSing(notes) {
+  sing2 = { notes, got: false };
+  $('g2sing').hidden = false; $('g2ana').hidden = true; $('g2stop').hidden = true;
+  $('g2next').textContent = rd.g2.q >= ROUNDS.g2 ? '看成績 ➜' : '下一題 ➜';
+  $('g2sm').textContent = '用「啦」把剛剛的旋律唱一次。唱完停下來，就會自動分析。';
+}
+function closeSing() { stopLoop(); sing2 = null; g2fin = null; $('g2sing').hidden = true; return rNext('g2'); }
+RESET.g2 = () => { q2 = null; sing2 = null; $('g2sing').hidden = true; $('g2c').innerHTML = ''; say('g2m', '按「播放旋律」開始'); };
+$('g2play').onclick = () => {
+  if (rd.g2.done) return;
+  if (sing2) return playSeq(sing2.notes.map(n => n + sh()));              // 唱唱看的時候：再聽一次同一段
+  if (!q2) { newQ2(); say('g2m', ''); }
+  playSeq(q2.notes.map(n => n + sh()));
+};
+$('g2again').onclick = () => { if (sing2) playSeq(sing2.notes.map(n => n + sh())); };
+$('g2next').onclick = () => { if (closeSing()) $('g2play').click(); };
+$('g2stop').onclick = () => g2fin?.();
+// 把一串音高切成一個一個的音：音高跳超過 0.6 個半音（連續 3 格以上）或中斷超過 0.1 秒，就是下一個音
+const median = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+function segNotes(frames) {
+  const segs = []; let cur = null, gapT = 0, jump = [], prevT = 0;
+  // 每個音只取中間 60%（去掉頭尾的滑音）來算音高
+  const close = () => { if (cur && cur.t1 - cur.t0 >= 0.12) { const k = Math.floor(cur.ms.length * 0.2); segs.push({ m: median(cur.ms.slice(k, cur.ms.length - k)), d: cur.t1 - cur.t0 }); } cur = null; };
+  for (const f of frames) {
+    const dt = f.t - prevT; prevT = f.t;
+    if (f.m == null) { gapT += dt; if (gapT > 0.1) { close(); jump = []; } continue; }
+    gapT = 0;
+    if (!cur) { cur = { t0: f.t, t1: f.t, ms: [f.m] }; continue; }
+    if (Math.abs(f.m - median(cur.ms.slice(-8))) > 0.6) {
+      jump.push(f);
+      if (jump.length >= 3) { close(); cur = { t0: jump[0].t, t1: f.t, ms: jump.map(j => j.m) }; jump = []; }
+    } else { jump = []; cur.ms.push(f.m); cur.t1 = f.t; }
+  }
+  close();
+  // 相鄰、音高幾乎一樣的段落合併（旋律裡不會有同一個音連著唱）
+  const out = [];
+  for (const s of segs) { const p = out.at(-1); if (p && Math.abs(p.m - s.m) < 0.5) { p.m = (p.m * p.d + s.m * s.d) / (p.d + s.d); p.d += s.d; } else out.push({ ...s }); }
+  return out;
+}
+// 把唱出來的音和正確的音一一對齊（允許少唱或多出短短的雜音），回傳每個音差多少音分（沒唱到＝null）
+function alignNotes(targets, segs) {
+  const N = targets.length, K = segs.length, INF = 1e9;
+  const cost = (i, j) => Math.min(300, Math.abs(fold((segs[j].m - targets[i]) * 100))) / 100;
+  const skipT = 2, skipS = j => segs[j].d < 0.25 ? 0.3 : 1.5;
+  const D = Array.from({ length: N + 1 }, () => new Array(K + 1).fill(INF)), B = D.map(r => r.map(() => 0));
+  D[0][0] = 0;
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= K; j++) {
+    if (i && j && D[i - 1][j - 1] + cost(i - 1, j - 1) < D[i][j]) { D[i][j] = D[i - 1][j - 1] + cost(i - 1, j - 1); B[i][j] = 1; }
+    if (i && D[i - 1][j] + skipT < D[i][j]) { D[i][j] = D[i - 1][j] + skipT; B[i][j] = 2; }
+    if (j && D[i][j - 1] + skipS(j - 1) < D[i][j]) { D[i][j] = D[i][j - 1] + skipS(j - 1); B[i][j] = 3; }
+  }
+  const res = new Array(N).fill(null);
+  for (let i = N, j = K; i || j;) {
+    if (B[i][j] === 1) { res[i - 1] = fold((segs[j - 1].m - targets[i - 1]) * 100); i--; j--; }
+    else if (B[i][j] === 2) i--; else j--;
+  }
+  return res;
+}
+const TOL2 = 50;                                            // ② 每個音差 50 音分（四分之一個全音）以內算唱準
+$('g2mic').onclick = async () => {
+  if (!sing2 || !await needMic('g2m')) return;
+  const notes = sing2.notes.map(n => n + sh()), frames = [];
+  let t = 0, voiced = 0, quiet = 0, ended = false;
+  $('g2ana').hidden = true; $('g2stop').hidden = false;
+  $('g2sm').innerHTML = '<span class="rec">● 錄音中</span>：用「啦」把旋律唱一次，唱完停下來就會自動分析（也可以按「唱完了」）';
+  const finish = g2fin = async () => {
+    if (ended) return; ended = true;
+    const pr = recStop(); stopLoop(); const url = await pr;
+    $('g2stop').hidden = true; g2fin = null;
+    if (!sing2) return;
+    const dev = alignNotes(notes, segNotes(frames));
+    const ok = dev.every(c => c != null && Math.abs(c) <= TOL2);
+    let text;
+    if (!voiced) text = '沒有聽到你的聲音，請靠近麥克風、大聲一點再唱一次。';
+    else if (ok) {
+      text = sing2.got ? '🎉 又唱準了！（這題已經加過分了）' : '🎉 唱準了！加 2 分！';
+      if (!sing2.got) { sing2.got = true; rd.g2.bonus += BONUS.g2; rPoint('g2', BONUS.g2); }
+    } else {
+      const bad = dev.map((c, i) => c == null ? `第 ${i + 1} 個音沒聽到` : Math.abs(c) > TOL2 ? `第 ${i + 1} 個音${c > 0 ? '偏高' : '偏低'} ${cents(c)}` : '').filter(Boolean);
+      text = `差一點！${bad.join('；')}。（100 音分＝半音）聽聽自己的錄音，再唱一次看看！`;
+    }
+    $('g2sm').textContent = ok ? '' : '可以再按「🎤 唱唱看」重唱，或按「下一題」。';
+    showAna('g2ana', notes.map((n, i) => ({ label: `${i + 1}. ${nameOf(n)}`, c: dev[i] })), TOL2, text, url,
+      [['🔊 聽正確旋律', () => playSeq(notes)]]);
+  };
+  runLoop(dt => {
+    t += dt;
+    const v = listen();
+    frames.push({ t, m: v?.m ?? null });
+    if (v) { quiet = 0; if (v.m != null) voiced += dt; } else quiet += dt;
+    if ((voiced > 0.4 && quiet > SILENT_END) || t > notes.length * 1.5 + 6) { finish(); return false; }
+  });
+  recStart();
+};
 
 /* ================= ③ 唱出音高 ================= */
 const MAJOR = [0, 2, 4, 5, 7, 9, 11, 12];
-let target = null, held = 0;
-function newTarget() { target = +$('range').value + pick(MAJOR); $('g3t').textContent = nameOf(target); held = 0; $('g3hold').style.width = '0'; }
+let target = null, held = 0, got3 = false;
+function newTarget() {
+  target = +$('range').value + pick(MAJOR); $('g3t').textContent = nameOf(target); held = 0; got3 = false;
+  $('g3hold').style.width = '0'; $('g3ana').hidden = true; $('g3next').textContent = '跳過這題';
+}
 $('range').onchange = newTarget;
 RESET.g3 = () => { newTarget(); say('g3m', '先聽目標音，再按「開始唱」'); };
 const nextQ3 = () => { if (rNext('g3')) { newTarget(); playSeq([target], 1.2); say('g3m', '下一題：先聽，再唱'); } };
 $('g3next').onclick = () => { if (!rd.g3.done) { stopLoop(); nextQ3(); } };
 $('g3play').onclick = () => { if (target == null) newTarget(); playSeq([target], 1.2); };
+const TOL3 = 40;
 $('g3mic').onclick = async () => {
   if (rd.g3.done) return;
   if (target == null) newTarget();
   if (!await needMic('g3m')) return;
-  say('g3m', '請唱！');
+  say('g3m', '請唱！'); $('g3ana').hidden = true; held = 0;
+  const tgt = target, pts = []; let t = 0, voiced = 0, quiet = 0;
+  // 結束（唱準了、唱完停下來、或超過 20 秒）：停止錄音，畫出偏高偏低的圖
+  const finish = async passed => {
+    const pr = recStop(); stopLoop(); const url = await pr;
+    const vs = pts.filter(p => p[1] != null);
+    if (!vs.length) return say('g3m', '沒有聽到聲音，請靠近麥克風再唱一次', 'bad');
+    const t0 = vs[0][0], t1 = vs.at(-1)[0], span = Math.max(0.5, t1 - t0);
+    const curve = pts.filter(p => p[0] >= t0 && p[0] <= t1).map(([x, c]) => [(x - t0) / span, c]);
+    const med = median(vs.slice(-90).map(p => p[1]));      // 最後大約 1.5 秒
+    const text = passed
+      ? `唱準了！最後穩定的時候，你的聲音${howFar(med)}（差 ${cents(med)}，100 音分＝半音）。`
+      : `這次還沒唱準：你的聲音大多${howFar(med)}，差了大約 ${cents(med)}（100 音分＝半音）。聽聽自己的錄音，再按「🎤 開始唱」試一次！`;
+    showAna('g3ana', [{ label: `目標音 ${nameOf(tgt)}（線在上面＝偏高，在下面＝偏低）`, pts: curve }], TOL3, text, url,
+      [['🔊 聽目標音', () => playSeq([tgt], 1.2)]]);
+    if (passed) $('g3next').textContent = rd.g3.q >= ROUNDS.g3 ? '看成績 ➜' : '下一題 ➜';
+  };
   runLoop(dt => {
+    t += dt;
     const v = listen();
-    if (!v || v.m == null) return;
-    const c = fold((v.m - target) * 100);
+    if (v) quiet = 0; else quiet += dt;
+    if (!v || v.m == null) {
+      pts.push([t, null]);
+      if ((voiced > 0.3 && quiet > SILENT_END) || t > 20) { say('g3m', '聽聽看自己唱得怎麼樣'); finish(false); return false; }
+      return;
+    }
+    voiced += dt;
+    const c = fold((v.m - tgt) * 100); pts.push([t, c]);
     $('g3dot').style.left = (50 + Math.max(-300, Math.min(300, c)) / 6) + '%';
-    if (Math.abs(c) < 40) { held += dt; say('g3m', '很準！保持住…', 'good'); }
+    if (Math.abs(c) < TOL3) { held += dt; say('g3m', '很準！保持住…', 'good'); }
     else { held = Math.max(0, held - dt); say('g3m', c > 0 ? '有點偏高，往下一點' : '有點偏低，往上一點', 'bad'); }
     $('g3hold').style.width = Math.min(100, held * 100) + '%';
-    if (held >= 1) { rPoint('g3'); say('g3m', '唱準了！', 'good'); setTimeout(nextQ3, 900); return false; }
+    if (t > 20) { finish(false); return false; }
+    if (held >= 1) {
+      if (!got3) { got3 = true; rPoint('g3'); }
+      say('g3m', '唱準了！', 'good'); finish(true); return false;
+    }
   });
+  recStart();
 };
 
 function setTimbre(t) {
@@ -665,7 +949,7 @@ function setTimbre(t) {
 document.querySelectorAll('#timbreRow button').forEach(b => b.onclick = () => { setTimbre(b.dataset.t); playSeq([60 + sh(), 64 + sh(), 67 + sh()], 0.45); });
 setTimbre(timbre);
 
-/* ================= ④ 聽和弦哼歌 ================= */
+/* ================= ④ 聽見和弦 ================= */
 const ROLES = ['根音', '三音', '五音'];
 let chord = null;
 function newChord() {
@@ -753,30 +1037,37 @@ $('g5mic').onclick = async () => {
     }
   });
 };
-// 校正（⑤ ⑦ 共用）：先用氣聲 3 秒，再用扎實聲 3 秒，各取中位數
-async function calibrate(msg) {
+// 校正（氣聲↔扎實、繪聲繪音共用）：先用氣聲 3 秒，再用扎實聲 3 秒，各取中位數
+// 指令顯示在遊戲說明正下方的藍色框（g5cb／g7cb），字大、有進度條
+async function calibrate(g) {
+  const msg = g + 'm', box = $(g + 'cb');
   if (!await needMic(msg)) return;
-  const steps = [['b', '第 1 次：用「氣聲」說「哈——」（像嘆氣，很多氣），持續 3 秒'], ['s', '第 2 次：用「扎實」的聲音唱「啊——」（像大聲喊人），持續 3 秒']];
-  const got = {}; let i = 0, H = [], T = [], t = 0;
+  const steps = [['b', '用「氣聲」說「哈——」（像嘆氣，很多氣），持續 3 秒'], ['s', '用「扎實」的聲音唱「啊——」（像大聲喊人），持續 3 秒']];
+  const got = {}; let i = 0, H = [], T = [], t = 0, idle = 0;
   const med = a => a.sort((x, y) => x - y)[a.length >> 1];
-  say(msg, steps[0][1]);
+  const draw = (hint = '') => {
+    box.hidden = false; box.style.borderColor = '';
+    box.innerHTML = `🎙 校正中（第 ${i + 1} / 2 步）：${steps[i][1]}<div class="cbar"><b style="width:${Math.min(100, t / 3 * 100)}%"></b></div><small>${hint || '有聽到你的聲音時，進度條才會前進'}</small>`;
+  };
+  const done = (html, bad) => { box.hidden = false; box.style.borderColor = bad ? 'var(--red)' : 'var(--ok)'; box.innerHTML = html; };
+  say(msg, ''); draw();
   runLoop(dt => {
     const v = listen();
-    if (v) { H.push(v.ft.hnr); T.push(v.ft.h12); t += dt; }
-    if (t < 3) return;
+    if (v) { H.push(v.ft.hnr); T.push(v.ft.h12); t += dt; idle = 0; } else idle += dt;
+    if (t < 3) { draw(idle > 2 ? '⚠ 沒有聽到聲音，請靠近麥克風、大聲一點' : ''); return; }
     got[steps[i][0]] = { hnr: med(H), h12: med(T) };
     i++; H = []; T = []; t = 0;
-    if (i < steps.length) { say(msg, steps[i][1]); return; }
-    if (got.s.hnr - got.b.hnr <= 2 && got.b.h12 - got.s.h12 <= 2) { say(msg, '兩種聲音分不太出來。氣聲要「更多氣」，扎實聲要「更集中、更響」，再校正一次', 'bad'); return false; }
+    if (i < steps.length) { draw(); return; }
+    if (got.s.hnr - got.b.hnr <= 2 && got.b.h12 - got.s.h12 <= 2) { done('⚠ 兩種聲音分不太出來。氣聲要「更多氣」，扎實聲要「更集中、更響」，請再按一次「校正我的聲音」', true); return false; }
     cal = got; qS = null;
     try { localStorage.setItem('voiceCal3', JSON.stringify(cal)); } catch {}
-    drawZones(); say(msg, '校正完成！可以開始了', 'good'); return false;
+    drawZones(); done('✓ 校正完成！可以開始了'); return false;
   });
 }
-$('g5cal').onclick = () => calibrate('g5m');
+$('g5cal').onclick = () => calibrate('g5');
 
 /* ================= ⑥ 肺活量挑戰 ================= */
-const GOALS = [10, 20, 30, 40, 50, 60];
+const GOALS = [5, 10, 15, 20, 30];                          // 老師指定：5、10、15、20、30 秒
 let goal = 10;
 function drawLevels() {
   $('lv6').innerHTML = GOALS.map(s => `<button data-s="${s}" class="${s === goal ? 'on' : ''} ${state.best >= s ? 'pass' : ''}">${s === 60 ? '1 分鐘' : s + ' 秒'}</button>`).join('');
@@ -793,7 +1084,7 @@ $('g6go').onclick = async () => {
   const end = (ok) => {
     const sec = Math.floor(t), prevBest = state.best;
     if (sec > state.best) { state.best = sec; report.best(sec); renderScores(); drawLevels(); }
-    if (ok) { addScore('g6'); say('g6m', `完成 ${goal} 秒挑戰！太厲害了`, 'good'); }
+    if (ok) { addScore('g6'); addTotal(goal / 5); say('g6m', `完成 ${goal} 秒挑戰！太厲害了`, 'good'); }   // 過關：闖關總分加「秒數 ÷ 5」
     else say('g6m', `撐了 ${t.toFixed(1)} 秒。${why}，休息一下再試`, 'bad');
     // 成績卡
     const r = Math.min(1, t / goal), next = GOALS.find(s => s > goal);
@@ -804,7 +1095,8 @@ $('g6go').onclick = async () => {
         ['這次撐了', `${t.toFixed(1)} 秒（${pct(r)}）`],
         ...(ok ? [] : [['結束原因', why]]),
         ['我的最佳', `${state.best} 秒${sec > prevBest ? '　🎉 新紀錄！' : ''}`],
-        ['累計過關', `${state.scores.g6 || 0} 次`]
+        ['累計過關', `${state.scores.g6 || 0} 次`],
+        ...(ok ? [['闖關總分', `＋${goal / 5} 分（目前 ${tot.total} 分）`]] : [])
       ], ok && next ? [[`挑戰下一關（${next === 60 ? '1 分鐘' : next + ' 秒'}）`, () => { setGoal(next); $('g6go').click(); }], again] : [again]);
     return false;
   };
@@ -832,10 +1124,24 @@ $('g6go').onclick = async () => {
 };
 
 /* ================= ⑦ 繪聲繪音 ================= */
-const shade = q => `hsl(228 62% ${92 - q * 76}%)`;            // 0 最淺 → 1 最深
+// 學生可以選畫筆顏色（存在這台裝置）；同一個顏色裡，聲音越扎實越深、越多氣越淺
+const HUES = [
+  { n: '紅', h: 0, s: 75 }, { n: '橙', h: 28, s: 90 }, { n: '黃', h: 48, s: 95 }, { n: '綠', h: 135, s: 55 },
+  { n: '青', h: 185, s: 65 }, { n: '藍', h: 228, s: 62 }, { n: '紫', h: 275, s: 55 }, { n: '粉紅', h: 330, s: 75 }, { n: '棕', h: 25, s: 45 }
+];
+let hue = HUES[5];                                           // 預設藍色（和以前一樣）
+try { hue = HUES.find(c => c.n === localStorage.getItem('hue7')) || hue; } catch {}
+const shade = q => `hsl(${hue.h} ${hue.s}% ${92 - q * 76}%)`;  // 0 最淺 → 1 最深
+function drawHues() {
+  $('hues').innerHTML = '<span>畫筆顏色：</span>' + HUES.map(c => `<button title="${c.n}" aria-label="${c.n}" class="${c === hue ? 'on' : ''}" style="background:linear-gradient(90deg,hsl(${c.h} ${c.s}% 85%),hsl(${c.h} ${c.s}% 30%))"></button>`).join('') + `<b>${hue.n}</b>`;
+  $('hues').querySelectorAll('button').forEach((b, i) => b.onclick = () => {
+    hue = HUES[i]; try { localStorage.setItem('hue7', hue.n); } catch {}
+    drawHues(); if (mode7 === 'game' && !loop) drawGame(null);
+  });
+}
 const cv = $('cv'), g = cv.getContext('2d');
-const art = { best: 0, total: 0 };
-const renderArt = () => { $('g7best').textContent = art.best; $('g7total').textContent = art.total; };
+const art = { best: 0 };                                     // 繪聲繪音是每日練習：只記自己的最佳，不進排行榜
+const renderArt = () => { $('g7best').textContent = art.best; };
 $('sens').value = String(sens);
 $('sens').onchange = () => { sens = +$('sens').value; try { localStorage.setItem('sens', sens); } catch {} };
 let mode7 = 'game';
@@ -853,7 +1159,7 @@ function setMode7(m) {
 }
 $('m7a').onclick = () => setMode7('game');
 $('m7b').onclick = () => setMode7('free');
-$('g7cal').onclick = () => calibrate('g7m');
+$('g7cal').onclick = () => calibrate('g7');
 function sizeCanvas(clear) {
   const r = cv.getBoundingClientRect(); if (!r.width) return;
   const w = Math.round(r.width * devicePixelRatio), h = Math.round(r.width * 0.625 * devicePixelRatio);
@@ -930,15 +1236,14 @@ function runGame() {
     drawGame(t);
     if (t >= LEN) {
       const p = Math.round(acc * 400), prevBest = art.best;
-      art.total += p; if (p > art.best) art.best = p;
-      renderArt(); report.art(p, art.best);
+      if (p > art.best) art.best = p;
+      renderArt(); report.art(art.best);
       say('g7m', `完成！準確度 ${Math.round(acc * 100)}%，得到 ${p} 分`, 'good');
       drawGame(null);
       card('g7', starOf(acc), `完成！得分 <span class="big">${p}</span> / 400<br>${wordOf(acc)}`, [
         ['準確度', pct(acc)],
         ...plan.map((sp, n) => [`第 ${n + 1} 段「${sp.name}」`, seg[n].need ? pct(seg[n].got / seg[n].need) : '–']),
-        ['我的最佳', `${art.best} 分${p > prevBest ? '　🎉 新紀錄！' : ''}`],
-        ['我的總積分', `${art.total} 分`]
+        ['我的最佳', `${art.best} 分${p > prevBest ? '　🎉 新紀錄！' : ''}`]
       ], [['再玩一次', () => $('g7go').click()]]);
       return false;
     }
@@ -970,7 +1275,7 @@ $('g7go').onclick = async () => {
   if (needCal('g7m') || !await needMic('g7m')) return;
   mode7 === 'game' ? runGame() : runFree();
 };
-setMode7('game');
+drawHues(); setMode7('game');
 for (const g of Object.keys(ROUNDS)) rStart(g);
 
 /* ================= 登入、名單檢查、回報 ================= */
@@ -983,7 +1288,7 @@ function gate(html) {
 function openApp(name) {
   $('gate').hidden = true; $('app').hidden = false;
   if (name) { $('user').hidden = false; $('who').textContent = name; }
-  renderScores(); drawLevels(); show(tab);
+  renderScores(); renderTotal(); drawLevels(); show(tab);
 }
 
 if (!configured) {
@@ -1035,24 +1340,25 @@ if (!configured) {
       const name = snap.data().name || '同學';
       try {
         const d = await F.getDoc(me);
-        if (d.exists()) { const v = d.data(); Object.assign(state.scores, v.scores || {}); state.best = v.best || 0; state.rounds = v.rounds || {}; }
+        if (d.exists()) { const v = d.data(); Object.assign(state.scores, v.scores || {}); state.best = v.best || 0; state.rounds = v.rounds || {}; art.best = v.art?.best || 0; }
       } catch {}
-      const myBoard = F.doc(db, 'board', uid);
+      const myBoard = F.doc(db, 'board', uid);                // 排行榜＝闖關總分
       try {
         const d = await F.getDoc(myBoard);
-        if (d.exists()) { art.best = d.data().best || 0; art.total = d.data().total || 0; }
+        if (d.exists()) { tot.total = d.data().total || 0; tot.best = d.data().best || 0; }
       } catch {}
-      renderArt();
+      renderArt(); renderTotal();
       const save = p => F.setDoc(me, { name, lastSeen: F.serverTimestamp(), ...p }, { merge: true }).catch(() => {});
       report = {
         game: g => save({ game: g }),
         score: g => save({ scores: { [g]: F.increment(1) } }),
         best: s => save({ best: s }),
-        round: (g, p, f, best) => save({ rounds: { [g]: { last: p, best, full: f, n: F.increment(1) } } }),
-        art: (p, best) => F.setDoc(myBoard, { name, best, total: F.increment(p), at: F.serverTimestamp() }, { merge: true })
-          .catch(() => say('g7m', '分數沒有存到排行榜，請重新整理再試', 'bad'))
+        round: (g, p, f, best, extra = {}) => save({ rounds: { [g]: { last: p, best, full: f, n: F.increment(1), ...extra } } }),
+        art: best => save({ art: { best, n: F.increment(1) } }),          // 繪聲繪音：只給老師看，不進排行榜
+        total: (p, best) => F.setDoc(myBoard, { name, best, total: F.increment(p), at: F.serverTimestamp() }, { merge: true })
+          .catch(() => say(tab + 'm', '分數沒有存到排行榜，請重新整理再試', 'bad'))
       };
-      // 排行榜：總積分前 10 名，即時更新
+      // 排行榜：闖關總分前 10 名，即時更新
       unBoard = F.onSnapshot(F.query(F.collection(db, 'board'), F.orderBy('total', 'desc'), F.limit(10)), s => {
         $('board').innerHTML = s.docs.map(d => `<li class="${d.id === uid ? 'me' : ''}">${esc(d.data().name)}　${Number(d.data().total) || 0} 分</li>`).join('') || '<li>還沒有人上榜，搶第一！</li>';
       }, () => { $('board').innerHTML = '<li>排行榜暫時讀不到</li>'; });

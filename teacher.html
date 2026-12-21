@@ -54,12 +54,13 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0}
       <h2>現在線上：<span class="big" id="count">0</span> 人</h2>
       <div class="scroll">
         <table>
-          <thead><tr><th>學生</th><th>狀態</th><th>正在練</th><th>①</th><th>②</th><th>③</th><th>④</th><th>⑤</th><th>⑥ 過關</th><th>肺活量最佳</th><th>⑦ 最佳</th><th>⑦ 總積分</th><th>累計練習</th><th></th></tr></thead>
+          <thead><tr><th>學生</th><th>狀態</th><th>正在練</th><th>① 聽音</th><th>② 旋律</th><th>③ 唱音高</th><th>④ 和弦</th><th>⑤ 肺活量過關</th><th>肺活量最佳</th><th>闖關總分</th><th>🌬 氣聲↔扎實</th><th>🎨 繪聲繪音最佳</th><th>累計練習</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <p><button id="clearBoard">清空繪聲繪音排行榜</button> <span id="msg"></span></p>
-      <p>①～⑤ 顯示「最佳回合分數 / 滿分」和玩了幾回合。⑥ 是過關次數，⑦ 是繪聲繪音的分數。</p>
+      <p><button id="clearBoard">清空闖關總分排行榜</button> <span id="msg"></span></p>
+      <p>①～④ 和「氣聲↔扎實」顯示「最佳回合分數 / 滿分」和玩了幾回合（② 的「＋唱準」是答對後唱準的額外加分，單回合最高 ＋20，不算進滿分）。⑤ 是肺活量過關次數。</p>
+      <p>闖關總分＝①～④ 每回合得分＋肺活量每次過關（秒數 ÷ 5）。每日聲音練習（氣聲↔扎實、繪聲繪音）不計入總分，只顯示給老師看。</p>
       <p>學生輸入正確的通關密語就會自動加入。不認識的人可以按「踢除」，被踢除的裝置不能再加入。</p>
       <p>綠點表示 1 分鐘內有在練習。學生把畫面切走或關掉，約 1 分鐘後就會顯示離線。</p>
     </section>
@@ -122,15 +123,17 @@ if (!C.apiKey || String(C.apiKey).startsWith('REPLACE')) {
     $('count').textContent = ids.filter(isOn).length;
     $('rows').innerHTML = ids.map(uid => {
       const s = students[uid] || {}, ok = !!allow[uid], on = isOn(uid), sc = s.scores || {};
+      const roundCell = g => { const r = s.rounds?.[g]; return `<td>${r ? `<b>${Number(r.best) || 0}</b>/${Number(r.full) || 0}${r.sing ? ` <small>＋唱準 ${Number(r.sing) || 0}</small>` : ''}<br><small>${Number(r.n) || 0} 回合</small>` : '—'}</td>`; };
       return `<tr class="${ok ? '' : 'out'}">
         <td>${who(allow[uid]?.name || s.name, uid)}</td>
         <td><span class="dot ${on ? 'on' : ''}"></span>${ok ? (on ? '線上' : '離線，' + ago(s.lastSeen)) : '已移除'}</td>
         <td>${on ? esc(s.game) : ''}</td>
-        ${['g1', 'g2', 'g3', 'g4', 'g5'].map(g => { const r = s.rounds?.[g]; return `<td>${r ? `<b>${Number(r.best) || 0}</b>/${Number(r.full) || 0}<br><small>${Number(r.n) || 0} 回合</small>` : '—'}</td>`; }).join('')}
+        ${['g1', 'g2', 'g3', 'g4'].map(roundCell).join('')}
         <td>${Number(sc.g6) || 0}</td>
         <td>${Number(s.best) || 0} 秒</td>
-        <td>${Number(board[uid]?.best) || 0}</td>
-        <td>${Number(board[uid]?.total) || 0}</td>
+        <td><b>${Number(board[uid]?.total) || 0}</b></td>
+        ${roundCell('g5')}
+        <td>${Number(s.art?.best) || 0}</td>
         <td>${Math.round((Number(s.practiceSec) || 0) / 60)} 分鐘</td>
         <td>${ok ? `<button class="danger" data-kick="${esc(uid)}">踢除</button>` : `<button data-del="${esc(uid)}">刪除紀錄</button>`}</td>
       </tr>`;
