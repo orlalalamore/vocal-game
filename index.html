@@ -249,25 +249,38 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 .vmeter .zs{right:0;background:color-mix(in srgb,var(--red) 30%,var(--card))}
 .vmeter span{position:absolute;top:18px;font-size:14px;font-weight:700}
 .vmeter i{position:absolute;top:8px;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:var(--ink);left:0;transition:left .08s}
+#g5pc{display:block;width:100%;height:90px;border:3px solid var(--ink);border-radius:14px;background:#fff;margin:0 0 10px}
+#g5cv{display:block;width:100%;height:240px;border:3px solid var(--ink);border-radius:14px;background:#fff;margin:12px 0 10px}
+.daily{border:3px solid var(--ok);border-radius:16px;padding:14px 16px;margin-top:16px;background:color-mix(in srgb,var(--ok) 12%,var(--card));font-size:17px;line-height:1.6}
 .steps{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .steps div{flex:1 1 160px;border:3px solid var(--ink);border-radius:14px;padding:10px;font-weight:700;background:var(--soft)}
 .steps div.now{background:var(--card);outline:3px solid var(--blue)}
 .steps div.done{background:var(--ok);color:#fff}
 </style>
+<section class="panel" id="gEnd" hidden>
+  <h2>🏆 闖關完成！</h2>
+  <div class="res" id="endBox"></div>
+</section>
+
 <section class="panel" id="g5" hidden>
   <h2>氣聲 ↔ 扎實</h2>
-  <p>持續發「啊——」不要中斷，從氣聲（帶很多氣、像嘆氣）慢慢變成扎實的聲音，或反過來。圓點越靠左越多氣，越靠右越扎實。</p>
+  <p>練習「一口氣之中，聲帶慢慢閉合（或慢慢放開）」的控制力：吸一口氣，持續發「啊——」不要換氣，跟著綠色虛線，從氣聲（很多氣、像嘆氣）一點一點變成扎實的聲音，或反過來。漸層越平順、越貼近虛線，分數越高；70 分以上就是一次漂亮的漸層！</p>
+  <p><b>🎵 先自己選一個音</b>（任何音都可以，選一個舒服、和校正時差不多高的音），發出聲音後，<b>整個漸層都要保持在同一個音上，音高不改變</b>。<br>
+  💡 氣聲和扎實的變化，感覺很像在控制音量，但請盡量維持差不多的音量：不要越來越大聲，也不要氣多到快沒有聲音。</p>
   <div class="calbox" id="g5cb" hidden></div>
   <div class="row">
     <button id="m5a" class="on">氣聲 → 扎實</button>
     <button id="m5b">扎實 → 氣聲</button>
+    <label>漸層長度 <select id="len5"><option value="4">4 秒</option><option value="6" selected>6 秒</option><option value="8">8 秒（比較難）</option></select></label>
     <button class="main" id="g5mic">🎤 開始</button>
     <button id="g5cal">校正我的聲音</button>
     <span class="prog" id="g5prog"></span>
     <span class="score">得分 <span id="g5s">0</span></span>
   </div>
-  <div class="vmeter"><div class="zb" id="zb"></div><div class="zs" id="zs"></div><span style="left:8px">氣聲</span><span style="right:8px">扎實</span><i id="g5dot" style="left:50%"></i></div>
-  <div class="steps"><div id="s5a">第 1 步</div><div id="s5b">第 2 步</div></div>
+  <canvas id="g5cv"></canvas>
+  <p class="note" id="g5p" style="margin:0 0 4px">🎵 音高（要保持在同一個音上）</p>
+  <canvas id="g5pc"></canvas>
+  <div class="vmeter" style="background:linear-gradient(90deg,#eef4ff,#1d3d8f)"><span style="left:8px">氣聲</span><span style="right:8px;color:#fff">扎實</span><i id="g5dot" style="left:50%"></i></div>
   <p class="note">即時閉合度：<b id="g5v">–</b> / 100（數字越大越扎實，老師可以用來檢查判斷準不準）</p>
   <p class="msg" id="g5m"></p>
   <div class="res" id="g5res" hidden></div>
@@ -330,7 +343,7 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
     <div>
       <div class="swatch" id="g7sw">–</div>
       <div class="stat"><span>靈敏度</span>
-        <select id="sens"><option value="1">低</option><option value="1.5">中</option><option value="2.2">高</option></select></div>
+        <select id="sens"><option value="1">細緻（建議）</option><option value="1.5">中</option><option value="2.2">高（容易到兩端）</option></select></div>
       <div class="stat"><span>本局分數</span><b id="g7pts">0</b></div>
       <div class="stat"><span>我的最佳</span><b id="g7best">0</b></div>
     </div>
@@ -353,7 +366,9 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 <script type="module">
 /* ================= 共用：發聲 ================= */
 let ctx;
-const ac = () => { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
+// 喚醒聲音：手機鎖螢幕、切到別的 App、來電之後，聲音會被系統暫停（iPhone 叫 interrupted），每次要出聲前都叫醒它
+// （2026-12-24 修正：以前只處理 suspended，iPhone 被打斷後要重新整理才有聲音）
+const ac = () => { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume(); return ctx; };
 const freq = m => 440 * 2 ** ((m - 69) / 12);
 const NAMES = ['Do','升Do','Re','降Mi','Mi','Fa','升Fa','Sol','升Sol','La','降Si','Si'];
 const nameOf = m => NAMES[((Math.round(m) % 12) + 12) % 12];
@@ -462,13 +477,18 @@ const playChord = (ms, dur = 2) => play(t => ms.forEach(m => tone(m, t, dur, 0.3
 
 /* ================= 共用：麥克風分析 ================= */
 let mic = null;
+// iPhone／iPad：麥克風開著的時候，系統會把播放的聲音壓小（甚至改從聽筒出來）。所以錄完就先關掉麥克風，
+// 播放才會正常大聲；下次錄音再打開，而且沿用已經量好的環境噪音（靈敏度和以前一樣，不用重新聽）。其他裝置不受影響。
+// （2026-12-24 修正：學生說自己的聲音播放時太小聲）
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function releaseMic() { if (!IOS || !mic || loop) return; mic.stream.getTracks().forEach(t => t.stop()); mic = null; }
 async function startMic() {
   if (mic) return mic;
   const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   const c = ac(), an = c.createAnalyser();
   an.fftSize = 4096;
   c.createMediaStreamSource(s).connect(an);
-  return mic = { an, buf: new Float32Array(4096), stream: s, t0: performance.now() };
+  return mic = { an, buf: new Float32Array(4096), stream: s, t0: performance.now() - (noise != null ? 400 : 0) };   // 第二次打開：不用再聽環境
 }
 // YIN 音高偵測：回傳 { f: 頻率, tau: 週期（取樣點數） } 或 null
 function yin(b, sr) {
@@ -477,13 +497,22 @@ function yin(b, sr) {
   d[0] = 1; let run = 0;
   for (let t = 1; t < half; t++) { run += d[t]; d[t] = run ? d[t] * t / run : 1; }
   const lo = Math.floor(sr / 1000), hi = Math.min(half - 2, Math.floor(sr / 70));
-  let best = -1;
-  for (let t = lo; t < hi; t++) {
-    if (d[t] < 0.15) { while (t + 1 < hi && d[t + 1] < d[t]) t++; best = t; break; }
-  }
+  // 找「第一個夠低的谷」，取整個谷裡最低的一點。
+  // 2026-12-24 修正：以前一進入谷就往下走到第一個小凹處停下，有雜音（氣聲）時常停在真正谷底的左邊，
+  // 量出來的音會偏高 20～60 音分；放寬標準時以前直接取全部最低點，很氣的聲音常被量成低八度。
+  // 合成聲音實測：乾淨的聲音結果完全一樣；雜音大（訊噪比 6 dB）時從 14～36% 量對，變成 100% 量對。
+  const dip = th => {
+    for (let t = lo; t < hi; t++) if (d[t] < th) {
+      let b = t; for (let k = t; k < hi && d[k] < th; k++) if (d[k] < d[b]) b = k;
+      return b;
+    }
+    return -1;
+  };
+  let best = dip(0.15);
   if (best < 0) {                                   // 氣聲比較「髒」，放寬標準再找一次
-    let m = 1; for (let t = lo; t < hi; t++) if (d[t] < m) { m = d[t]; best = t; }
+    let m = 1; for (let t = lo; t < hi; t++) if (d[t] < m) m = d[t];
     if (m > 0.45) return null;
+    best = dip(m + 0.1);                            // 和最低點差不多低的谷裡，取最早的一個（避免量成低八度）
   }
   const a = d[best - 1], m = d[best], c = d[best + 1], den = 2 * (a - 2 * m + c);
   const tau = best + (den ? (a - c) / den : 0);
@@ -526,24 +555,43 @@ function voiceFeatures(b, sr, f0) {
     for (let k = Math.floor(v - w); k <= Math.ceil(v + w); k++) { vs += PW[k]; vn++; }
     sum += peak(h * f0) - vs / vn; n++;
   }
-  return { hnr: n ? sum / n : 0, h12: peak(f0) - peak(2 * f0) };
+  return { hnr: n ? sum / n : 0, h12: peak(f0) - peak(2 * f0), cpp: cppOf(sr, f0) };
 }
-// 閉合度 0（最氣）～ 1（最扎實）：用校正時量到的兩個極端值換算，兩個線索取平均
-let sens = 1.5;
-try { sens = +localStorage.getItem('sens') || 1.5; } catch {}
+// cpp：倒頻譜峰值突出度（CPP）。把「頻譜」再做一次 FFT，看「音高週期」那一點有多突出。
+// 聲帶閉合越好，聲音越有週期性，這一點越突出（越大越扎實）。這是嗓音研究最常用來量氣息聲的指標，變化很連續。
+// （2026-12-24 加入：老師要讓學生練一口氣之中聲帶閉合的控制力，漸層要越細緻越好）
+const CR = new Float64Array(4096), CI = new Float64Array(4096);
+function cppOf(sr, f0) {
+  const N = 4096, H = N / 2;
+  for (let k = 0; k < H; k++) { CR[k] = PW[k]; CR[N - 1 - k] = PW[k]; CI[k] = CI[N - 1 - k] = 0; }
+  fft(CR, CI);
+  const db = q => 10 * Math.log10((CR[q] * CR[q] + CI[q] * CI[q]) / (N * N) + 1e-12);
+  const lo = Math.floor(sr / 1000), hi = Math.min(H - 1, Math.floor(sr / 60));      // 1 毫秒～60 Hz 的週期
+  let sx = 0, sy = 0, sxx = 0, sxy = 0, n = 0;
+  for (let q = lo; q <= hi; q++) { const y = db(q); sx += q; sy += y; sxx += q * q; sxy += q * y; n++; }
+  const a = (n * sxy - sx * sy) / (n * sxx - sx * sx), b = (sy - a * sx) / n;      // 背景的趨勢線
+  const q0 = sr / f0; let best = -1e9, bq = q0;
+  for (let q = Math.max(lo, Math.floor(q0 * 0.88)); q <= Math.min(hi, Math.ceil(q0 * 1.12)); q++) { const y = db(q); if (y > best) { best = y; bq = q; } }
+  return best - (a * bq + b);
+}
+// 閉合度 0（最氣）～ 1（最扎實）：三個線索各自用校正時量到的「最氣」「最扎實」換算成 0～1，
+// 再依照「這位學生哪個線索最穩、分得最清楚」加權平均（校正時算好的 w），所以中間的層次是連續、平均的。
+// 2026-12-24 改版：以前只有兩個線索、平均分配，而且預設把中間放大 1.5 倍，兩端（0～20、90～100）都被壓成 0 和 100，
+// 漸層很難做得細。現在預設不放大（靈敏度「細緻」＝1）。
+const FEATS = ['hnr', 'h12', 'cpp'];
+let sens = 1;
+try { sens = +localStorage.getItem('sens2') || 1; } catch {}
 function closure(ft) {
-  if (!cal) return null;
-  const qs = [];
-  const dh = cal.s.hnr - cal.b.hnr, d12 = cal.b.h12 - cal.s.h12;
-  if (dh > 2) qs.push((ft.hnr - cal.b.hnr) / dh);
-  if (d12 > 2) qs.push((cal.b.h12 - ft.h12) / d12);
-  if (!qs.length) return null;
-  const q = qs.reduce((a, b) => a + b) / qs.length;
-  return Math.max(0, Math.min(1, 0.5 + (q - 0.5) * sens));    // 靈敏度：把中間的變化放大
+  if (!cal?.w) return null;
+  let q = 0, W = 0;
+  for (const k of FEATS) { const w = cal.w[k], d = cal.s[k] - cal.b[k]; if (w > 0 && d) { q += w * (ft[k] - cal.b[k]) / d; W += w; } }
+  if (!W) return null;
+  return Math.max(0, Math.min(1, 0.5 + (q / W - 0.5) * sens));
 }
-// 讀一次麥克風：回傳 null（沒聲音）或 { m: 音高(MIDI，可能是 null), ft: 原始線索, q: 閉合度 0~1, rms: 音量 }
+// 讀一次麥克風：回傳 null（沒聲音）或 { m: 音高(MIDI，可能是 null), f: 這一刻的原始音高 Hz, ft: 原始線索, q: 閉合度 0~1, rms: 音量 }
 const hist = [];
 let qS = null, lastF0 = 200, heard = false;
+const qH = [], Q_TAU = 0.15;
 // 音量門檻會「自動適應環境」（老師要求：輕輕的氣音就要收得到，不能逼學生大聲而傷到聲帶）
 //  noise＝環境噪音：麥克風剛打開時先聽 0.4 秒；之後遇到更安靜的瞬間馬上下修，
 //         有聲音時只會很慢地往上調（每 15 秒最多 ×2），所以持續發聲不會被當成噪音。
@@ -561,7 +609,7 @@ function listen() {
   if (rms > 0) noise = Math.max(0.0002, Math.min(rms, (noise ?? rms) * 2 ** (dt / 15)));
   const on = gateOn();
   heard = rms >= (heard ? on * 0.7 : on);
-  if (!heard) { hist.length = 0; qS = null; return null; }
+  if (!heard) { hist.length = 0; qS = null; qH.length = 0; return null; }
   const sr = ac().sampleRate, r = yin(b.subarray(0, 2048), sr);
   let m = null;
   if (r) {
@@ -571,8 +619,13 @@ function listen() {
   }
   const ft = voiceFeatures(b, sr, lastF0);         // 找不到音高（例如耳語）時，用上一次的音高
   const q = closure(ft);
-  if (q != null) qS = qS == null ? q : qS * 0.55 + q * 0.45;   // 輕微平滑：反應快又不亂跳
-  return { m, ft, q: q == null ? null : qS, rms };
+  // 平滑：先取最近 5 次的中位數（去掉偶爾跳一下的值），再用 0.15 秒的「慢慢跟上」，漸層畫起來才平順
+  if (q != null) {
+    qH.push(q); if (qH.length > 5) qH.shift();
+    const qm = [...qH].sort((x, y) => x - y)[qH.length >> 1];
+    qS = qS == null ? qm : qS + (qm - qS) * (1 - Math.exp(-dt / Q_TAU));
+  }
+  return { m, f: r ? r.f : null, ft, q: q == null ? null : qS, rms };   // f：這一刻的原始音高（Hz，⑤用）
 }
 const fold = cents => ((cents % 1200) + 1800) % 1200 - 600;
 
@@ -661,24 +714,49 @@ function recCancel() { if (rec && rec.r.state !== 'inactive') { rec.r.onstop = n
 // 播放學生自己的錄音：麥克風沒開自動音量，錄到的聲音通常很小，
 // 所以先放大到和題目一樣大聲（最大聲的一點＝LOUD，不會爆音；最多放大 40 倍，免得把雜音放太大）
 // （2026-12-22 老師：「錄進去的人聲放出來時太小聲」）
-let mine = { url: null, buf: null }, mySrc = null;
-async function playMine(url) {
-  if (!url) return;
-  try {
-    if (mine.url !== url) {
+// 2026-12-24 修正（學生：要播放時聽不到、要重新整理、或太小聲）：
+//  ・錄完就先在背景把錄音解開、放大（prepMine），按「聽我的錄音」時馬上就能播。以前是按了才開始解，
+//    解不開時改用的備用播放已經不算「學生按的」，手機瀏覽器會擋掉，結果沒聲音。
+//  ・按下去的那一刻先叫醒聲音（ac()）。
+//  ・瀏覽器解不開錄音時，改用 <audio> 播，並接上 4 倍音量（有防爆音），不會太小聲。
+let mine = { url: null, buf: null, p: null, bad: false }, mySrc = null;
+function prepMine(url) {
+  if (!url || mine.url === url) return mine;
+  const m = mine = { url, buf: null, p: null, bad: false };
+  m.p = (async () => {
+    try {
       const b = await decode(ac(), await (await fetch(url)).arrayBuffer());
       let p = 0;
       for (let ch = 0; ch < b.numberOfChannels; ch++) for (const v of b.getChannelData(ch)) p = Math.max(p, Math.abs(v));
       const k = p ? Math.min(40, LOUD / p) : 1;
       for (let ch = 0; ch < b.numberOfChannels; ch++) { const x = b.getChannelData(ch); for (let i = 0; i < x.length; i++) x[i] *= k; }
-      mine = { url, buf: b };
-    }
-    try { mySrc?.stop(); } catch {}
-    myAudio?.pause();
-    await play(t => { const c = ac(), s = c.createBufferSource(); s.buffer = mine.buf; s.connect(c.destination); s.start(t); mySrc = s; }, mine.buf.duration);
-  } catch {                                                // 解不開（少數瀏覽器）：照原本的方式播
-    myAudio?.pause(); myAudio = new Audio(url); myAudio.play().catch(() => {});
-  }
+      m.buf = b;
+    } catch { m.bad = true; }
+  })();
+  return m;
+}
+function stopMine() { try { mySrc?.stop(); } catch {} mySrc = null; myAudio?.pause(); }
+function startMine(b) {
+  stopMine();
+  return play(t => { const c = ac(), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(t); mySrc = s; }, b.duration);
+}
+function playMineEl(url) {
+  stopMine();
+  const c = ac(), el = myAudio = new Audio(url);
+  try {
+    const src = c.createMediaElementSource(el), g = c.createGain(), lim = c.createDynamicsCompressor();
+    g.gain.value = 4; lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.1;
+    src.connect(g).connect(lim).connect(c.destination);
+  } catch {}
+  el.play().catch(() => {});
+}
+function playMine(url) {
+  if (!url) return;
+  ac();                                                    // 一定要在「按下去的那一刻」叫醒聲音（手機的規定）
+  const m = prepMine(url);
+  if (m.buf) return startMine(m.buf);
+  if (m.bad) return playMineEl(url);
+  stopMine(); m.p.then(() => m.buf ? startMine(m.buf) : playMineEl(url));
 }
 const cents = c => `${Math.abs(Math.round(c))} 音分`;
 // 唱錯八度（2026-12-24 老師要求：②③④只把自己模式的音域當標準答案，唱成高八度、低八度要告訴學生，並提醒八度的觀念）
@@ -732,7 +810,7 @@ function showAna(boxId, cols, tol, text, url, extra = []) {
   box.hidden = false;
   box.innerHTML = `<canvas></canvas><p>${text}</p><div class="row">${url ? '<button class="main">▶ 聽我的錄音</button>' : '<span>（這個瀏覽器不支援錄音回放）</span>'}${extra.map(b => `<button>${b[0]}</button>`).join('')}</div>`;
   const btns = [...box.querySelectorAll('button')];
-  if (url) btns.shift().onclick = () => playMine(url);
+  if (url) { prepMine(url); btns.shift().onclick = () => playMine(url); }   // 先在背景準備好錄音
   btns.forEach((b, i) => b.onclick = extra[i][1]);
   drawPitch(box.querySelector('canvas'), cols, tol);
 }
@@ -798,7 +876,7 @@ function card(g, stars, head, rows, btns) {
   el.hidden = false;
   el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
-const UNIT = { g1: '答對', g2: '答對', g3: '唱對', g4: '找到和弦音', g5: '成功轉換' };
+const UNIT = { g1: '答對', g2: '答對', g3: '唱對', g4: '找到和弦音', g5: '漂亮的漸層（70 分以上）' };
 function rEnd(g) {
   stopLoop(); rd[g].done = true;
   // p＝這回合全部得分（含唱準加分，加進闖關總分）；a＝答題得分（星星、正確率、最佳紀錄都只看這個）
@@ -814,21 +892,68 @@ function rEnd(g) {
     ['我的最佳', `${state.rounds[g].best} / ${f}${a > prev ? '　🎉 新紀錄！' : ''}`],
     ['已玩回合', `${state.rounds[g].n} 回`],
     ...(counts ? [['闖關總分', `＋${p} 分（目前 ${tot.total} 分）`]] : [])
-  ], [['再玩一回合', () => rStart(g)]]);
+  ], [...(ORDER.includes(g) ? [nextBtn(g)] : []), ['再玩一回合', () => rStart(g)]]);
   report.round(g, a, f, state.rounds[g].best, BONUS[g] ? { sing: state.rounds[g].sing } : {});
   renderTotal();
+  if (ORDER.includes(g)) { trip[g] = { a, f, b, p }; autoGo(g); }
+  if (g === 'g5') markDaily();
 }
+// 闖關：① → ② → ③ → ④ → ⑤肺活量 → 🏆 總積分 → 提醒做每日聲音練習
+// （2026-12-24 老師要求：每個關卡結束後自動跳到下一關，全部結束後有總積分，再主動提醒學生做每日聲音練習）
+const ORDER = ['g1', 'g2', 'g3', 'g4', 'g6'], AUTO_SEC = 5;
+const trip = {};                                            // 這次打開網頁之後，每一關的成績
+let autoT = null;
+const stopAuto = () => { if (autoT) clearInterval(autoT); autoT = null; };
+function nextBtn(g) {
+  const nx = ORDER[ORDER.indexOf(g) + 1];
+  return nx ? [`下一關：${TABS[nx]} ➜`, () => show(nx)] : ['🏆 看總積分 ➜', () => show('gEnd')];
+}
+// 成績卡出現後，第一個按鈕（下一關）倒數 5 秒自動按下；按了其他按鈕、或換頁，就不自動跳
+function autoGo(g) {
+  stopAuto();
+  const el = $(g + 'res'), b = el.querySelector('button'); if (!b) return;
+  const base = b.textContent; let n = AUTO_SEC;
+  const tick = () => { b.textContent = `${base}（${n} 秒後自動前往）`; };
+  tick();
+  el.querySelectorAll('button').forEach(x => x.addEventListener('click', stopAuto));
+  autoT = setInterval(() => { if (el.hidden || tab !== g) return stopAuto(); if (--n <= 0) { stopAuto(); b.click(); } else tick(); }, 1000);
+}
+function renderEnd() {
+  const rows = [['① 聽音辨識', 'g1'], ['② 旋律形狀', 'g2'], ['③ 唱出音高', 'g3'], ['④ 聽見和弦', 'g4']].map(([n, g]) => {
+    const x = trip[g]; return [n, x ? `${x.a} / ${x.f}${x.b ? `　＋唱準 ${x.b}` : ''}` : '<small>這次沒玩</small>'];
+  });
+  const y = trip.g6;
+  rows.push(['⑤ 肺活量挑戰', y ? `最長 ${y.best} 秒，過關 ${y.pass} 次${y.p ? `（＋${y.p} 分）` : ''}` : '<small>這次沒玩</small>']);
+  const sum = ORDER.reduce((s, g) => s + (trip[g]?.p || 0), 0);
+  const played = ['g1', 'g2', 'g3', 'g4'].filter(g => trip[g]);
+  const ratio = played.length ? played.reduce((s, g) => s + trip[g].a, 0) / played.reduce((s, g) => s + trip[g].f, 0) : 0;
+  let today = false; try { today = localStorage.getItem('daily') === new Date().toDateString(); } catch {}
+  $('endBox').innerHTML = `<div class="stars">${starOf(ratio)}</div><p class="rhead">這次闖關一共得到 <span class="big">${sum}</span> 分！<br>${wordOf(ratio)}</p>`
+    + `<table class="rt">${[...rows, ['這次闖關得分', `<b>${sum} 分</b>`], ['闖關總分（全部累積）', `${tot.total} 分`]].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`
+    + `<div class="daily" id="dailyBox">🌱 <b>${today ? '今天已經做過每日聲音練習了，很棒！想再練一次也可以：' : '最後一步：別忘了做每日聲音練習！'}</b><br>`
+    + `每天花 2 分鐘，練習「一口氣之中，聲帶慢慢閉合、慢慢放開」的控制力，聲音會越來越穩、越來越有表情。`
+    + `<div class="row"><button class="main" data-go="g5">🌬 去做氣聲↔扎實</button><button data-go="g7">🎨 去做繪聲繪音</button></div></div>`
+    + `<div class="row"><button id="endAgain">從第一關再玩一次</button></div>`;
+  $('endBox').querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
+  $('endAgain').onclick = () => { for (const g of ['g1', 'g2', 'g3', 'g4']) if (rd[g].done) rStart(g); for (const k in trip) delete trip[k]; show('g1'); };
+  setTimeout(() => $('dailyBox')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 600);
+}
+
 
 const TABS = {};
 document.querySelectorAll('nav button').forEach(b => TABS[b.dataset.tab] = b.textContent);
+TABS.gEnd = '🏆 闖關完成';
 let tab = 'g1';
 function show(t) {
-  stopLoop(); tab = t;
+  stopLoop(); stopAuto(); releaseMic(); tab = t;
   document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== t);
-  $('boardBox').hidden = t === 'g5' || t === 'g7';           // 「我的最佳紀錄」只在闖關頁出現
+  $('boardBox').hidden = t === 'g5' || t === 'g7' || t === 'gEnd';         // 「我的最佳紀錄」只在闖關頁出現
   $('g5cb').hidden = $('g7cb').hidden = true;                // 換頁時收起校正框
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   report.game(TABS[t]); micGate();
+  if (t === 'g5') { draw5(); draw5p(); }
+  if (t === 'gEnd') renderEnd();
+  scrollTo({ top: 0, behavior: 'smooth' });
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.tab));
 
@@ -1035,7 +1160,7 @@ $('g2mic').onclick = async () => {
   $('g2sm').innerHTML = '<span class="rec">● 錄音中</span>：用「啦」把旋律唱一次，唱完按「⏹ 唱完了」（最長 20 秒）';
   const finish = g2fin = async () => {
     if (ended) return; ended = true;
-    const pr = recStop(); stopLoop(); const url = await pr;
+    const pr = recStop(); stopLoop(); const url = await pr; releaseMic();
     g2fin = null;
     if (!sing2) return;
     const dev = alignNotes(notes, segNotes(frames)).map(r => r == null ? null : octOf(r));
@@ -1093,7 +1218,7 @@ $('g3mic').onclick = async () => {
   // 結束（學生按「唱完了」或滿 20 秒）：停止錄音，這時才告訴他有沒有唱準，並畫出偏高偏低的圖
   const finish = g3fin = async () => {
     if (ended) return; ended = true; g3fin = null;
-    const pr = recStop(); stopLoop(); const url = await pr;
+    const pr = recStop(); stopLoop(); const url = await pr; releaseMic();
     const passed = best >= HOLD3;
     const octWrong = !passed && octV >= Math.max(0.6, voiced * 0.4);   // 大部分時間音名對、但唱錯八度
     if (passed && !got3) { got3 = true; rPoint('g3'); }
@@ -1225,7 +1350,7 @@ $('g4mic').onclick = async () => {
   // 結束（學生按「唱完了」或滿 20 秒）：這時才分析、收集、畫圖
   const finish = g4fin = async () => {
     if (ended) return; ended = true; g4fin = null;
-    const pr = recStop(); stopLoop(); const url = await pr;
+    const pr = recStop(); stopLoop(); const url = await pr; releaseMic();
     if (chord !== ch) return;
     const cols = near => ch.notes.map((n, i) => ({ label: `${ROLES[i]} ${nameOf(n)}`, c: ch.dev[i] ?? near?.[i]?.c ?? null, oct: ch.found[i] ? 0 : near?.[i]?.oct }));
     if (!voiced) { say('g4m', '沒有聽到你的聲音，請靠近麥克風再哼一次。', 'bad'); return showAna('g4ana', cols(), TOL4, '沒有聽到你的聲音。', url); }
@@ -1297,48 +1422,153 @@ showRng();
 
 /* ================= ⑤ 氣聲 ↔ 扎實 ================= */
 // 校正：量出這位學生「最氣」(b) 和「最扎實」(s) 的聲音線索
+// 2026-12-24 判斷方式改版，舊的校正（voiceCal3）不能用了，要重新校正一次
 let cal = null;
-try { cal = JSON.parse(localStorage.getItem('voiceCal3')); } catch {}
+try { cal = JSON.parse(localStorage.getItem('voiceCal4')); } catch {}
 const pos = q => q == null ? 50 : q * 100;
-function drawZones() { $('zb').style.width = cal ? '35%' : '0'; $('zs').style.width = cal ? '35%' : '0'; }
-drawZones();
-const needCal = id => { if (cal) return false; say(id, '請先按「校正我的聲音」，讓遊戲認識你的氣聲和扎實聲音', 'bad'); return true; };
-let mode5 = 'b2s';
-$('m5a').onclick = () => { mode5 = 'b2s'; $('m5a').className = 'on'; $('m5b').className = ''; resetSteps(); };
-$('m5b').onclick = () => { mode5 = 's2b'; $('m5b').className = 'on'; $('m5a').className = ''; resetSteps(); };
-function resetSteps() {
-  const [a, b] = mode5 === 'b2s' ? ['氣聲', '扎實'] : ['扎實', '氣聲'];
-  $('s5a').textContent = `第 1 步：用${a}發「啊」1.5 秒`; $('s5b').textContent = `第 2 步：不換氣，慢慢變成${b} 1.5 秒`;
-  $('s5a').className = 'now'; $('s5b').className = '';
+let oldCal = false; try { oldCal = !!localStorage.getItem('voiceCal3'); } catch {}
+const needCal = id => { if (cal) return false; say(id, oldCal ? '判斷方式更新了，變得更細緻！請重新按一次「校正我的聲音」' : '請先按「校正我的聲音」，讓遊戲認識你的氣聲和扎實聲音', 'bad'); return true; };
+// 2026-12-24 改版（老師：要讓學生練一口氣之中聲帶的閉合控制力，不管氣聲→扎實還是倒過來，漸層越細緻越好）：
+// 以前只分「氣聲／扎實」兩格，跳過去就算成功，漸層細不細不影響結果。現在跟著一條平順的虛線：
+// 先在起點的音色停 1 秒 → 用 4／6／8 秒一點一點變過去 → 在終點停 1 秒，全程一口氣（聲音斷 0.4 秒就失敗）。
+// 漸層分數＝準確度（每一刻離虛線多近）×（50% ＋ 50%×平順度：漸層那段有沒有來回抖），70 分以上算一次「漂亮的漸層」。
+// 用合成聲音測：平順的漸層 95 分以上；分三階跳、來回抖、一下子跳過去、拖到最後才變，都在 70 分以下。
+// 2026-12-24 老師追加：學生先自己選一個音（任何音都可以），整個漸層都要保持同一個音，音高不改變；
+// 也提醒「氣聲↔扎實很像在控制音量，但要盡量維持音量穩定」。
+//  ・很氣的聲音，音高常被量成低八度、或低「八度＋五度」（合成聲音實測），所以⑤用每一刻的原始音高，
+//    這兩種誤差都當成測量誤差、換算回來（pdev）。「你的音」＝開始發聲後前 12 次裡最多次對得上的那個音。
+//  ・±PTOL5 音分以內算「音高沒變」；分數再乘上（0.4 ＋ 0.6 × 音高穩定的比例）：音高一半時間跑掉就過不了關。
+//  ・太氣聽不出音高的時候不算（不扣分）。音量只提醒、不扣分：起點和終點差 VOL5 dB 以上就提醒。
+let mode5 = 'b2s', len5 = 6;
+const LEAD5 = 1, TAIL5 = 1, END5 = [0.1, 0.9], PASS5 = 70, BAND5 = 0.12, PTOL5 = 50, PREF5 = 12, VOL5 = 10;
+// 和「你的音」差幾音分（-600～600）：差八度、或被量成「低八度＋五度」（1/3 的頻率）都當成同一個音
+const pdev = (f, ref) => { let b = null; for (const k of [1, 3]) { const c = fold(1200 * Math.log2(f * k / ref)); if (b == null || Math.abs(c) < Math.abs(b)) b = c; } return b; };
+function pickRef(fs) {                                   // 前 12 次裡，最多次對得上的音；一樣多時選比較高的（誤差只會往低）
+  let best = null, sup = [];
+  for (const c of fs) { const s = fs.filter(f => Math.abs(pdev(f, c)) <= PTOL5); if (s.length > sup.length || (s.length === sup.length && c > best)) { best = c; sup = s; } }
+  return best * 2 ** (median(sup.map(f => pdev(f, best))) / 1200);
 }
-resetSteps();
-RESET.g5 = () => { resetSteps(); say('g5m', '準備好就按「開始」'); };
+const SOLF = ['Do', '升Do', 'Re', '降Mi', 'Mi', 'Fa', '升Fa', 'Sol', '升Sol', 'La', '降Si', 'Si'];
+const myNote = f => { const r = Math.round(69 + 12 * Math.log2(f / 440)); return `${SOLF[r % 12]}（${noteName(r)}）`; };
+const tgt5 = t => { const [a, b] = mode5 === 'b2s' ? END5 : [END5[1], END5[0]]; return t < LEAD5 ? a : t < LEAD5 + len5 ? a + (b - a) * (t - LEAD5) / len5 : b; };
+const frameScore = e => e <= 0.05 ? 1 : e >= 0.22 ? 0 : 1 - (e - 0.05) / 0.17;   // 差 0.05 以內滿分，差 0.22 以上 0 分
+$('m5a').onclick = () => { mode5 = 'b2s'; $('m5a').className = 'on'; $('m5b').className = ''; draw5(); };
+$('m5b').onclick = () => { mode5 = 's2b'; $('m5b').className = 'on'; $('m5a').className = ''; draw5(); };
+$('len5').onchange = () => { len5 = +$('len5').value; draw5(); draw5p(); };
+// 畫圖：左邊色條＝氣聲（淺）到扎實（深）；綠色虛線＝目標、淡綠帶＝很接近；藍線＝學生（離太遠的地方變橘色）
+const cv5 = $('g5cv'), g5c = cv5.getContext('2d');
+function draw5(pts = [], now = null) {
+  const r = cv5.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  const Wd = Math.round((r.width || 600) * dpr), Hd = Math.round((r.height || 240) * dpr);
+  if (cv5.width !== Wd || cv5.height !== Hd) { cv5.width = Wd; cv5.height = Hd; }
+  const g = g5c, W = Wd, H = Hd, L = 60 * dpr, top = 14 * dpr, bot = H - 26 * dpr, T = LEAD5 + len5 + TAIL5;
+  const X = t => L + (W - L - 10 * dpr) * Math.min(T, t) / T, Y = q => bot - (bot - top) * q;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  const gr = g.createLinearGradient(0, bot, 0, top); gr.addColorStop(0, '#eef4ff'); gr.addColorStop(1, '#1d3d8f');
+  g.fillStyle = gr; g.fillRect(L - 16 * dpr, top, 10 * dpr, bot - top);
+  g.font = `bold ${13 * dpr}px sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#1b1b1b';
+  g.fillText('扎實', 4 * dpr, Y(0.95)); g.fillText('氣聲', 4 * dpr, Y(0.05));
+  g.textAlign = 'center'; g.fillStyle = '#666'; g.font = `${12 * dpr}px sans-serif`;
+  g.fillText('起點停 1 秒', X(LEAD5 / 2), H - 10 * dpr); g.fillText(`慢慢改變（${len5} 秒）`, X(LEAD5 + len5 / 2), H - 10 * dpr); g.fillText('終點停 1 秒', X(LEAD5 + len5 + TAIL5 / 2), H - 10 * dpr);
+  const steps = 120;
+  g.beginPath();
+  for (let k = 0; k <= steps; k++) { const t = T * k / steps; g.lineTo(X(t), Y(Math.min(1, tgt5(t) + BAND5))); }
+  for (let k = steps; k >= 0; k--) { const t = T * k / steps; g.lineTo(X(t), Y(Math.max(0, tgt5(t) - BAND5))); }
+  g.closePath(); g.fillStyle = 'rgba(31,157,85,.14)'; g.fill();
+  g.setLineDash([9 * dpr, 7 * dpr]); g.strokeStyle = '#1f9d55'; g.lineWidth = 3 * dpr;
+  g.beginPath(); for (let k = 0; k <= steps; k++) { const t = T * k / steps; k ? g.lineTo(X(t), Y(tgt5(t))) : g.moveTo(X(t), Y(tgt5(t))); } g.stroke(); g.setLineDash([]);
+  g.lineWidth = 5 * dpr; g.lineCap = 'round';
+  for (let k = 1; k < pts.length; k++) {
+    const [ta, qa] = pts[k - 1], [tb, qb] = pts[k];
+    if (tb - ta > 0.3) continue;
+    g.strokeStyle = Math.abs(qb - tgt5(tb)) <= BAND5 ? '#3a6df0' : '#f08c00';
+    g.beginPath(); g.moveTo(X(ta), Y(qa)); g.lineTo(X(tb), Y(qb)); g.stroke();
+  }
+  if (now != null) { g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(X(now), top); g.lineTo(X(now), bot); g.stroke(); }
+}
+// 音高圖：中線＝你的音、淡綠帶＝±50 音分（算音高沒變）、上下最多畫到 ±150 音分
+const pc5 = $('g5pc'), g5pcx = pc5.getContext('2d');
+function draw5p(pp = [], now = null) {
+  const r = pc5.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  const Wd = Math.round((r.width || 600) * dpr), Hd = Math.round((r.height || 90) * dpr);
+  if (pc5.width !== Wd || pc5.height !== Hd) { pc5.width = Wd; pc5.height = Hd; }
+  const g = g5pcx, W = Wd, H = Hd, L = 60 * dpr, T = LEAD5 + len5 + TAIL5, M = 150;
+  const X = t => L + (W - L - 10 * dpr) * Math.min(T, t) / T, Y = c => H / 2 - (H / 2 - 6 * dpr) * Math.max(-1, Math.min(1, c / M));
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(31,157,85,.14)'; g.fillRect(L, Y(PTOL5), W - L, Y(-PTOL5) - Y(PTOL5));
+  g.strokeStyle = '#1f9d55'; g.lineWidth = 2 * dpr; g.setLineDash([9 * dpr, 7 * dpr]); g.beginPath(); g.moveTo(L, H / 2); g.lineTo(W, H / 2); g.stroke(); g.setLineDash([]);
+  g.font = `bold ${12 * dpr}px sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#1b1b1b';
+  g.fillText('偏高', 4 * dpr, Y(110)); g.fillText('你的音', 4 * dpr, H / 2); g.fillText('偏低', 4 * dpr, Y(-110));
+  g.lineWidth = 4 * dpr; g.lineCap = 'round';
+  for (let k = 1; k < pp.length; k++) {
+    const [ta, ca] = pp[k - 1], [tb, cb] = pp[k];
+    if (tb - ta > 0.3) continue;
+    g.strokeStyle = Math.abs(cb) <= PTOL5 ? '#3a6df0' : '#e03131';
+    g.beginPath(); g.moveTo(X(ta), Y(ca)); g.lineTo(X(tb), Y(cb)); g.stroke();
+  }
+  if (now != null) { g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(X(now), 0); g.lineTo(X(now), H); g.stroke(); }
+}
+const markDaily = () => { try { localStorage.setItem('daily', new Date().toDateString()); } catch {} };   // 今天做過每日聲音練習了
+RESET.g5 = () => { draw5(); draw5p(); $('g5p').textContent = '🎵 音高（要保持在同一個音上）'; say('g5m', '準備好就按「開始」'); };
 $('g5mic').onclick = async () => {
   if (rd.g5.done || needCal('g5m') || !await needMic('g5m')) return;
-  resetSteps();
-  const want = mode5 === 'b2s' ? ['b', 's'] : ['s', 'b'];
-  let phase = 0, t = 0, gap = 0;
-  say('g5m', '開始發聲「啊——」');
+  const pts = [], T = LEAD5 + len5 + TAIL5, dir = mode5 === 'b2s' ? 1 : -1, start = mode5 === 'b2s' ? '很多氣的氣聲' : '扎實的聲音';
+  let t = null, gap = 0, cd = 3, wait = 0, ref = null;
+  const refBuf = [], pp = [], vol = [], dq = [];                  // pp：[時間, 和「你的音」差幾音分]；vol：[時間, 音量 dB]
+  draw5(); draw5p(); $('g5p').textContent = '🎵 音高：等你唱出一個音…';
+  const finish = (ok, why) => {
+    draw5(pts); draw5p(pp); markDaily();
+    const more = rd.g5.q >= ROUNDS.g5 ? '' : '按「開始」挑戰下一次。';
+    if (!ok) { say('g5m', `${why}。${more}`, 'bad'); rNext('g5'); return false; }
+    const acc = pts.reduce((sum, [x, q]) => sum + frameScore(Math.abs(q - tgt5(x))), 0) / Math.max(1, pts.length);
+    const ramp = pts.filter(([x]) => x >= LEAD5 && x <= LEAD5 + len5);
+    let fwd = 0, back = 0;
+    for (let k = 1; k < ramp.length; k++) { const d = (ramp[k][1] - ramp[k - 1][1]) * dir; if (d > 0) fwd += d; else back -= d; }
+    const smooth = Math.max(0, 1 - 2 * back / (fwd + back + 1e-9));
+    const steady = pp.length >= 10 ? pp.filter(([, c]) => Math.abs(c) <= PTOL5).length / pp.length : null;   // 聽不太出音高時不算
+    const score = Math.round(100 * acc * (0.5 + 0.5 * smooth) * (steady == null ? 1 : 0.4 + 0.6 * steady)), good = score >= PASS5;
+    // 哪一段最需要加強：前段／中段／後段，平均起來太扎實還是氣太多
+    const part = [0, 1, 2].map(k => { const a = ramp.filter(([x]) => x >= LEAD5 + k * len5 / 3 && x < LEAD5 + (k + 1) * len5 / 3); return a.length ? a.reduce((sum, [x, q]) => sum + q - tgt5(x), 0) / a.length : 0; });
+    const wk = [0, 1, 2].reduce((a, k) => Math.abs(part[k]) > Math.abs(part[a]) ? k : a, 0), tips = [];
+    if (Math.abs(part[wk]) >= 0.1) tips.push(`${['前段', '中段', '後段'][wk]}${part[wk] > 0 ? '太扎實了' : '氣太多了'}`);
+    let jump = 0;                                          // 0.3 秒內變了多少（一下子跳過去）
+    for (let k = 0, j = 0; k < ramp.length; k++) { while (ramp[k][0] - ramp[j][0] > 0.3) j++; jump = Math.max(jump, Math.abs(ramp[k][1] - ramp[j][1])); }
+    if (jump >= 0.35) tips.unshift('中間一下子跳過去了，要慢慢地、一點一點改變');
+    if (smooth < 0.7) tips.push('中間有來回抖動，試著讓氣息更穩、一點一點改變');
+    if (steady != null && steady < 0.85) {
+      const off = pp.filter(([, c]) => Math.abs(c) > PTOL5), up = off.filter(([, c]) => c > 0).length > off.length / 2;
+      tips.unshift(`音高跑掉了（${up ? '變高了' : '變低了'}），漸層的時候要保持在同一個音上`);
+    }
+    const vm = (a, b) => { const x = vol.filter(([s]) => s >= a && s < b).map(([, d]) => d); return x.length ? median(x) : null; };
+    const v0 = vm(0, LEAD5), v1 = vm(LEAD5 + len5, T);
+    if (v0 != null && v1 != null && Math.abs(v1 - v0) >= VOL5) tips.push(`音量${v1 > v0 ? '越來越大聲' : '越來越小聲'}了：氣聲和扎實很像在控制音量，但請盡量維持差不多的音量`);
+    if (good) rPoint('g5');
+    say('g5m', `漸層分數 ${score}（準確度 ${pct(acc)}、平順度 ${pct(smooth)}、音高穩定 ${steady == null ? '聽不太出音高' : pct(steady)}）${good ? '🎉 漂亮的漸層！' : '。'}${tips.length ? tips.join('；') + '。' : ''}${more}`, good ? 'good' : '');
+    rNext('g5'); return false;
+  };
+  say('g5m', `吸一口氣，心裡選好一個音，準備用${start}開始… 3`);
   runLoop(dt => {
-    const v = listen();
-    if (!v) {                                             // 聲音停了
-      gap += dt;
-      if (gap > 0.4 && phase > 0) {                       // 轉換中途斷掉：這次沒成功
-        say('g5m', rd.g5.q >= ROUNDS.g5 ? '聲音斷掉了，這次沒成功' : '聲音斷掉了，這次沒成功。按「開始」挑戰下一次', 'bad');
-        rNext('g5'); return false;
+    const v = listen();                                   // 倒數時也要聽（麥克風才會持續認識環境的噪音）
+    if (cd > 0) { cd -= dt; if (cd > 0) { say('g5m', `吸一口氣，心裡選好一個音，準備用${start}開始… ${Math.ceil(cd)}`); return; } say('g5m', `開始！用${start}唱你選的音「啊——」，跟著虛線一點一點改變；音高不變、音量也盡量不變，不要換氣`); }
+    if (t == null) {                                      // 等學生開始發聲（最多 4 秒）
+      if (v?.q == null) { wait += dt; if (wait > 4) { say('g5m', '沒有聽到聲音，請靠近麥克風，再按「開始」', 'bad'); return false; } return; }
+      t = 0;
+    }
+    t += dt;
+    if (!v) { gap += dt; if (gap > 0.4) return finish(false, '聲音斷掉了（要一口氣完成，中間不能換氣）'); }
+    else gap = 0;
+    if (v?.q != null) { pts.push([t, v.q]); $('g5dot').style.left = pos(v.q) + '%'; $('g5v').textContent = Math.round(v.q * 100); }
+    if (v) vol.push([t, 20 * Math.log10(v.rms + 1e-9)]);
+    if (v?.f != null) {
+      if (ref == null) { refBuf.push(v.f); if (refBuf.length >= PREF5) { ref = pickRef(refBuf); $('g5p').textContent = `🎵 你選的音：${myNote(ref)}　保持在這個音上`; } }
+      else {
+        dq.push(pdev(v.f, ref)); if (dq.length > 5) dq.shift();
+        const c = median(dq); pp.push([t, c]);
+        $('g5p').textContent = `🎵 你選的音：${myNote(ref)}　` + (Math.abs(c) <= PTOL5 ? '✓ 音高沒變' : `⚠ ${c > 0 ? '偏高' : '偏低'} ${Math.abs(Math.round(c))} 音分，回到你的音`);
       }
-      return;
     }
-    gap = 0;
-    $('g5dot').style.left = pos(v.q) + '%'; $('g5v').textContent = Math.round(v.q * 100);
-    const kind = v.q <= 0.35 ? 'b' : v.q >= 0.65 ? 's' : 'mid';
-    if (kind === want[phase]) t += dt; else if (phase === 0) t = Math.max(0, t - dt);
-    if (phase === 0 && t >= 1.5) { phase = 1; t = 0; $('s5a').className = 'done'; $('s5b').className = 'now'; say('g5m', '很好！現在不要停，慢慢轉換', 'good'); }
-    else if (phase === 1 && t >= 1.5) {
-      $('s5b').className = 'done'; rPoint('g5');
-      say('g5m', rd.g5.q >= ROUNDS.g5 ? '成功轉換！' : '成功轉換！按「開始」挑戰下一次', 'good');
-      setTimeout(() => rNext('g5'), 600); return false;
-    }
+    draw5(pts, t); draw5p(pp, t);
+    if (t >= T) return finish(true);
   });
 };
 // 校正（氣聲↔扎實、繪聲繪音共用）：先用氣聲 3 秒，再用扎實聲 3 秒，各取中位數
@@ -1347,8 +1577,9 @@ async function calibrate(g) {
   const msg = g + 'm', box = $(g + 'cb');
   if (!await needMic(msg)) return;
   const steps = [['b', '用「氣聲」說「哈——」（像嘆氣，很多氣），持續 3 秒'], ['s', '用清楚、集中的聲音唱「啊——」，不用大聲，持續 3 秒']];
-  const got = {}; let i = 0, H = [], T = [], t = 0, idle = 0;
-  const med = a => a.sort((x, y) => x - y)[a.length >> 1];
+  const got = {}, all = {}; let i = 0, F = { hnr: [], h12: [], cpp: [] }, t = 0, idle = 0;
+  const med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+  const sdOf = a => { const s = [...a].sort((x, y) => x - y); return (s[Math.floor(s.length * 0.75)] - s[Math.floor(s.length * 0.25)]) / 1.35; };   // 抖動（不受偶爾的怪值影響）
   const draw = (hint = '') => {
     box.hidden = false; box.style.borderColor = '';
     box.innerHTML = `🎙 校正中（第 ${i + 1} / 2 步）：${steps[i][1]}<div class="cbar"><b style="width:${Math.min(100, t / 3 * 100)}%"></b></div><small>${hint || '有聽到你的聲音時，進度條才會前進'}</small>`;
@@ -1357,15 +1588,19 @@ async function calibrate(g) {
   say(msg, ''); draw();
   runLoop(dt => {
     const v = listen();
-    if (v) { H.push(v.ft.hnr); T.push(v.ft.h12); t += dt; idle = 0; } else idle += dt;
+    if (v) { for (const k of FEATS) F[k].push(v.ft[k]); t += dt; idle = 0; } else idle += dt;
     if (t < 3) { draw(idle > 2 ? '⚠ 沒有聽到聲音，請靠近麥克風、大聲一點' : ''); return; }
-    got[steps[i][0]] = { hnr: med(H), h12: med(T) };
-    i++; H = []; T = []; t = 0;
+    const c = steps[i][0]; got[c] = {}; all[c] = {};
+    for (const k of FEATS) { const a = F[k].slice(Math.floor(F[k].length * 0.15)); got[c][k] = med(a); all[c][k] = sdOf(a); }   // 去掉剛開始不穩的 15%
+    i++; F = { hnr: [], h12: [], cpp: [] }; t = 0;
     if (i < steps.length) { draw(); return; }
-    if (got.s.hnr - got.b.hnr <= 2 && got.b.h12 - got.s.h12 <= 2) { done('⚠ 兩種聲音分不太出來。氣聲要「更多氣」，扎實聲要「更清楚、更集中」（不用大聲），請再按一次「校正我的聲音」', true); return false; }
-    cal = got; qS = null;
-    try { localStorage.setItem('voiceCal3', JSON.stringify(cal)); } catch {}
-    drawZones(); done('✓ 校正完成！可以開始了'); return false;
+    // 權重＝「兩種聲音差多少」÷「自己抖多少」的平方：分得越清楚、越穩的線索，算得越重；分不出來的不算
+    got.w = {};
+    for (const k of FEATS) { const z = Math.abs(got.s[k] - got.b[k]) / (Math.hypot(all.s[k], all.b[k]) / Math.SQRT2 + 0.3); got.w[k] = z >= 1.5 ? z * z : 0; }
+    if (!FEATS.some(k => got.w[k])) { done('⚠ 兩種聲音分不太出來。氣聲要「更多氣」，扎實聲要「更清楚、更集中」（不用大聲），請再按一次「校正我的聲音」', true); return false; }
+    cal = got; qS = null; qH.length = 0;
+    try { localStorage.setItem('voiceCal4', JSON.stringify(cal)); } catch {}
+    if (g === 'g5') draw5(); done('✓ 校正完成！可以開始了'); return false;
   });
 }
 $('g5cal').onclick = () => calibrate('g5');
@@ -1389,6 +1624,8 @@ $('g6go').onclick = async () => {
     const sec = Math.floor(t), prevBest = state.best;
     if (sec > state.best) { state.best = sec; report.best(sec); renderScores(); drawLevels(); }
     if (ok) { addScore('g6'); addTotal(goal / 5); say('g6m', `完成 ${goal} 秒挑戰！太厲害了`, 'good'); }   // 過關：闖關總分加「秒數 ÷ 5」
+    const y = trip.g6 ??= { best: 0, pass: 0, p: 0 };          // 記下這次闖關的成績（總積分用）
+    y.best = Math.max(y.best, sec); if (ok) { y.pass++; y.p += goal / 5; }
     else say('g6m', `撐了 ${t.toFixed(1)} 秒。${why}，休息一下再試`, 'bad');
     // 成績卡
     const r = Math.min(1, t / goal), next = GOALS.find(s => s > goal);
@@ -1401,7 +1638,8 @@ $('g6go').onclick = async () => {
         ['我的最佳', `${state.best} 秒${sec > prevBest ? '　🎉 新紀錄！' : ''}`],
         ['累計過關', `${state.scores.g6 || 0} 次`],
         ...(ok ? [['闖關總分', `＋${goal / 5} 分（目前 ${tot.total} 分）`]] : [])
-      ], ok && next ? [[`挑戰下一關（${next === 60 ? '1 分鐘' : next + ' 秒'}）`, () => { setGoal(next); $('g6go').click(); }], again] : [again]);
+      ], [nextBtn('g6'), ...(ok && next ? [[`挑戰下一關（${next === 60 ? '1 分鐘' : next + ' 秒'}）`, () => { setGoal(next); $('g6go').click(); }]] : []), again]);
+    autoGo('g6');
     return false;
   };
   runLoop(dt => {
@@ -1447,7 +1685,7 @@ const cv = $('cv'), g = cv.getContext('2d');
 const art = { best: 0 };                                     // 繪聲繪音是每日練習：只記自己的最佳，不進排行榜
 const renderArt = () => { $('g7best').textContent = art.best; };
 $('sens').value = String(sens);
-$('sens').onchange = () => { sens = +$('sens').value; try { localStorage.setItem('sens', sens); } catch {} };
+$('sens').onchange = () => { sens = +$('sens').value; try { localStorage.setItem('sens2', sens); } catch {} };
 let mode7 = 'game';
 function setMode7(m) {
   mode7 = m; stopLoop(); $('g7res').hidden = true;
@@ -1541,7 +1779,7 @@ function runGame() {
     if (t >= LEN) {
       const p = Math.round(acc * 400), prevBest = art.best;
       if (p > art.best) art.best = p;
-      renderArt(); report.art(art.best);
+      renderArt(); report.art(art.best); markDaily();
       say('g7m', `完成！準確度 ${Math.round(acc * 100)}%，得到 ${p} 分`, 'good');
       drawGame(null);
       card('g7', starOf(acc), `完成！得分 <span class="big">${p}</span> / 400<br>${wordOf(acc)}`, [
