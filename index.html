@@ -503,9 +503,9 @@ async function startMic() {
   const s = await navigator.mediaDevices.getUserMedia({ audio: opt });
   const c = ac(), an = c.createAnalyser(), k = c.sampleRate > 60000 ? Math.round(c.sampleRate / 48000) : 1;
   an.fftSize = 4096 * k;
-  c.createMediaStreamSource(s).connect(an);
+  const src = c.createMediaStreamSource(s); src.connect(an);
   const raw = new Float32Array(4096 * k);
-  mic = { an, raw, buf: k > 1 ? new Float32Array(4096) : raw, k, sr: c.sampleRate / k, stream: s, t0: performance.now() - (noise != null ? 400 : 0) };   // 第二次打開：不用再聽環境
+  mic = { an, src, raw, buf: k > 1 ? new Float32Array(4096) : raw, k, sr: c.sampleRate / k, stream: s, t0: performance.now() - (noise != null ? 400 : 0) };   // 第二次打開：不用再聽環境
   fillMics();
   return mic;
 }
@@ -633,7 +633,7 @@ const FEATS = ['hnr', 'hnrH', 'h12', 'cpp'];
 let sens = 1;
 try { sens = +localStorage.getItem('sens2') || 1; } catch {}
 // 2026-12-24 老師：「太容易把稍微大聲一點的氣音判斷成扎實」。真人的聲音大聲一點時，高泛音會變強、聲音變亮，
-// 這些線索看起來就像「比較閉合」。所以校正多一步「一樣的氣聲、大聲一點」，量出這位學生「只是變大聲」時
+// 這些線索看起來就像「比較閉合」。所以校正多一步「氣聲、稍微大聲一點點（輕鬆不用力）」，量出這位學生「只是變大聲」時
 // 每個線索會往扎實那邊移動多少（cal.sl，每 dB 移動多少），練習時把這部分扣掉（只扣比第 1 步大聲的部分，
 // 最多扣到第 2 步、或校正時扎實聲的音量再 +2 dB，cal.Lspan）。合成聲音實測：氣聲大聲 12 dB，以前判成 43，現在仍接近 0。
 function closure(ft) {
@@ -770,7 +770,33 @@ function recStop() {
     cur.r.stop();
   });
 }
-function recCancel() { if (rec && rec.r.state !== 'inactive') { rec.r.onstop = null; rec.r.stop(); } rec = null; }
+function recCancel() { pcmStop(); if (rec && rec.r.state !== 'inactive') { rec.r.onstop = null; rec.r.stop(); } rec = null; }
+// ④的備用錄音：錄音的同時，遊戲自己也把麥克風的聲音存一份（不經過瀏覽器的錄音檔）。
+// 有些手機（特別是 iPhone）解不開瀏覽器錄的檔案，以前就剪不出「我的音」，「🎵 我的三個音一起播」也不會出現；
+// 現在解不開時改用這一份來剪（2026-12-25 老師：這個功能一定要有）。
+let pcm = null;
+function pcmStart() {
+  pcmStop();
+  if (!mic?.src) return;
+  try {
+    const c = ac(), sp = c.createScriptProcessor(4096, 1, 1), z = c.createGain(), chunks = [];
+    z.gain.value = 0;                                      // 不出聲，只是讓它開始運作
+    sp.onaudioprocess = e => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    mic.src.connect(sp); sp.connect(z); z.connect(c.destination);
+    pcm = { sp, z, chunks, src: mic.src };
+  } catch { pcm = null; }
+}
+function pcmStop() {
+  const p = pcm; pcm = null;
+  if (!p) return null;
+  try { p.src.disconnect(p.sp); } catch {}
+  p.sp.onaudioprocess = null; p.sp.disconnect(); p.z.disconnect();
+  const n = p.chunks.reduce((sum, x) => sum + x.length, 0);
+  if (!n) return null;
+  const c = ac(), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+  let o = 0; for (const x of p.chunks) { d.set(x, o); o += x.length; }
+  return b;
+}
 // 播放學生自己的錄音：麥克風沒開自動音量，錄到的聲音通常很小，
 // 所以先放大到和題目一樣大聲（最大聲的一點＝LOUD，不會爆音；最多放大 40 倍，免得把雜音放太大）
 // （2026-12-22 老師：「錄進去的人聲放出來時太小聲」）
@@ -1410,13 +1436,16 @@ $('g4mic').onclick = async () => {
   // 結束（學生按「唱完了」或滿 20 秒）：這時才分析、收集、畫圖
   const finish = g4fin = async () => {
     if (ended) return; ended = true; g4fin = null;
-    const pr = recStop(); stopLoop(); const url = await pr; releaseMic();
+    const pr = recStop(), pbuf = pcmStop(); stopLoop(); const url = await pr; releaseMic();
     if (chord !== ch) return;
     const cols = near => ch.notes.map((n, i) => ({ label: `${ROLES[i]} ${nameOf(n)}`, c: ch.dev[i] ?? near?.[i]?.c ?? null, oct: ch.found[i] ? 0 : near?.[i]?.oct }));
     if (!voiced) { say('g4m', '沒有聽到你的聲音，請靠近麥克風再哼一次。', 'bad'); return showAna('g4ana', cols(), TOL4, '沒有聽到你的聲音。', url); }
     const runs = runsOf(frames, real), octRuns = runsOf(frames, real, true), got = [];
     let buf = null;                                        // 把錄音解開，才能剪下每個音
-    if (url && runs.some((r, i) => r && !ch.found[i])) { try { buf = await decode(ac(), await (await fetch(url)).arrayBuffer()); } catch {} }
+    if (runs.some((r, i) => r && !ch.found[i])) {
+      if (url) { try { buf = await decode(ac(), await (await fetch(url)).arrayBuffer()); } catch {} }
+      if (!buf) buf = pbuf;                              // 解不開時，用遊戲自己存的那一份
+    }
     if (chord !== ch) return;
     runs.forEach((r, i) => {
       if (!r || ch.found[i]) return;
@@ -1452,7 +1481,7 @@ $('g4mic').onclick = async () => {
     if (v?.m != null) voiced += dt;
     if (t > REC_MAX) { finish(); return false; }
   });
-  recUI('g4'); recStart();
+  recUI('g4'); recStart(); pcmStart();
 };
 
 /* ================= 「太高了／太低了，唱不到」按鈕（②③④） ================= */
@@ -1645,7 +1674,7 @@ async function calibrate(g) {
   const msg = g + 'm', box = $(g + 'cb');
   if (!await needMic(msg)) return;
   const steps = [['b', '用「氣聲」輕輕地說「哈——」（像嘆氣，很多氣），持續 3 秒'],
-                 ['bl', '還是一樣的氣聲（很多氣），但<b>大聲一點</b>說「哈——」，持續 3 秒（不要變成扎實的聲音）'],
+                 ['bl', '一樣用氣聲說「哈——」，但<b>稍微大聲一點點</b>就好，持續 3 秒（輕鬆、不用力，不要擠喉嚨）'],   // 2026-12-25 老師：大聲的氣音本來就不會是很多氣，硬要很多氣又大聲會傷喉嚨
                  ['s', '用清楚、集中的聲音唱「啊——」，不用大聲，持續 3 秒']];
   const KEYS = [...FEATS, 'L'], fresh = () => Object.fromEntries(KEYS.map(k => [k, []]));
   const raw = {}; let i = 0, F = fresh(), t = 0, idle = 0;
@@ -1667,7 +1696,7 @@ async function calibrate(g) {
     if (i < steps.length) { draw(); return; }
     // 「只是變大聲」時每個線索每 dB 往扎實那邊移動多少（往氣聲那邊移動的不扣）
     const L0 = med(raw.b.L), up = med(raw.bl.L) - L0;
-    if (!(up >= 3)) { done('⚠ 第 2 步要比第 1 步<b>大聲一點</b>（一樣用很多氣的氣聲），請再按一次「校正我的聲音」', true); return false; }
+    if (!(up >= 3)) { done('⚠ 第 2 步要比第 1 步<b>稍微大聲一點點</b>（一樣是氣聲，輕鬆、不用力），請再按一次「校正我的聲音」', true); return false; }
     // 最多扣到「第 2 步」和「扎實聲」兩者比較大聲的那個再 +2 dB；比校正時的扎實聲更大聲，不再多扣（扎實聲大聲唱仍是扎實）
     const Lspan = Math.max(up, med(raw.s.L) - L0) + 2, sl = {}, got = { b: {}, s: {}, w: {}, sl, L0, Lspan };
     const comp = (r, k) => r[k].map((v, j) => v - sl[k] * Math.max(0, Math.min(Lspan, r.L[j] - L0)));
@@ -1689,7 +1718,7 @@ async function calibrate(g) {
 $('g5cal').onclick = () => calibrate('g5');
 
 /* ================= ⑥ 肺活量挑戰 ================= */
-const GOALS = [5, 10, 15, 20, 30];                          // 老師指定：5、10、15、20、30 秒
+const GOALS = [5, 10, 15, 20, 30, 35, 40];                  // 老師指定：5、10、15、20、30 秒；2026-12-25 加上 35、40 秒
 let goal = 10;
 function drawLevels() {
   $('lv6').innerHTML = GOALS.map(s => `<button data-s="${s}" class="${s === goal ? 'on' : ''} ${state.best >= s ? 'pass' : ''}">${s === 60 ? '1 分鐘' : s + ' 秒'}</button>`).join('');
