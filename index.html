@@ -90,6 +90,9 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 .tones{display:flex;gap:12px;flex-wrap:wrap}
 .tones div{flex:1 1 120px;border:3px solid var(--ink);border-radius:16px;padding:12px;text-align:center;font-weight:700;background:var(--soft)}
 .tones div.found{background:var(--ok);color:#fff}
+.rng{font-size:15px;margin-top:4px}
+.rng button{min-height:36px;padding:2px 12px;font-size:15px}
+.rngtxt{color:var(--ink);opacity:.75}
 .tones small{display:block;font-weight:400;margin-top:2px}
 .tones button{margin-top:8px;min-height:36px;padding:2px 12px}
 .note{font-size:14px;margin-top:12px}
@@ -121,10 +124,10 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 .mybest td{font-weight:900;padding:5px 0;border-bottom:2px solid var(--soft)}
 </style>
 <div id="timbreRow">
-  <span>題目聲音：</span>
-  <button data-t="bell">🔔 鐘琴</button>
-  <button data-t="female">👩 女生聲音</button>
-  <button data-t="male">👨 男生聲音</button>
+  <span>聲音模式：</span>
+  <button data-t="female">👩 女生聲音（A3～E5）</button>
+  <button data-t="male">👨 男生聲音（A2～E4）</button>
+  <span style="font-size:14px">女生、兒童選女生聲音，男生選男生聲音</span>
   <span id="vstat" style="font-size:14px"></span>
 </div>
 <nav role="tablist">
@@ -167,11 +170,13 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 <section class="panel" id="g2" hidden>
   <h2>旋律形狀</h2>
   <p>聽一段旋律，選出它「長什麼樣子」：往上走、往下走，還是先上後下？答對以後可以挑戰把旋律唱出來，唱準了每題再加 2 分（不唱也不會扣分）！</p>
+  <div class="row rng"><span>唱不到嗎？</span><button data-rng="down">⬇ 太高了，唱不到</button><button data-rng="up">⬆ 太低了，唱不到</button><button data-rng="reset">↺ 恢復原本範圍</button><small class="rngtxt"></small></div>
   <div class="row" id="n2">
     <span>旋律長度：</span>
     <button data-n="4" class="on">4 個音</button>
     <button data-n="5">5 個音</button>
     <button data-n="6">6 個音</button>
+    <button data-n="7">7 個音</button>
   </div>
   <div class="row">
     <button class="main" id="g2play">▶ 播放旋律</button>
@@ -187,7 +192,7 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
       <button id="g2stop" hidden>⏹ 唱完了</button>
       <button id="g2next">下一題 ➜</button>
     </div>
-    <p id="g2sm">先停下來，在心裡回想剛才的旋律，再按「🎤 唱唱看」用「啦」唱一次，唱完按「⏹ 唱完了」。</p>
+    <p id="g2sm">先停下來，在心裡回想剛才的旋律，再按「🎤 唱唱看」用「啦」唱在和題目一樣的高度，唱完按「⏹ 唱完了」。</p>
     <div id="g2ana" hidden></div>
   </div>
   <div class="res" id="g2res" hidden></div>
@@ -195,14 +200,9 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 
 <section class="panel" id="g3" hidden>
   <h2>唱出音高</h2>
-  <p>先聽目標音，停下來在心裡回想 3 秒，再按「開始唱」對著麥克風唱「啦——」，唱完按「唱完了」（最長 20 秒）。穩穩唱準 2 秒就過關，唱高八度或低八度也算對。按「唱完了」之後才會告訴你有沒有唱準，也可以回放自己的聲音，看看比目標音高還是低。</p>
+  <p>先聽目標音，停下來在心裡回想 3 秒，再按「開始唱」對著麥克風唱「啦——」，唱完按「唱完了」（最長 20 秒）。要唱在和目標音一樣的高度（唱成高八度或低八度不算，回放時會告訴你），穩穩唱準 2 秒就過關。按「唱完了」之後才會告訴你有沒有唱準，也可以回放自己的聲音，看看比目標音高還是低。</p>
+  <div class="row rng"><span>唱不到嗎？</span><button data-rng="down">⬇ 太高了，唱不到</button><button data-rng="up">⬆ 太低了，唱不到</button><button data-rng="reset">↺ 恢復原本範圍</button><small class="rngtxt"></small></div>
   <div class="row">
-    <label>音域
-      <select id="range">
-        <option value="60">兒童／女聲（中央 Do 以上）</option>
-        <option value="48">男聲（低八度）</option>
-      </select>
-    </label>
     <span class="prog" id="g3prog"></span>
     <span class="score">得分 <span id="g3s">0</span></span>
   </div>
@@ -220,7 +220,8 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 
 <section class="panel" id="g4" hidden>
   <h2>聽見和弦</h2>
-  <p>聽一個和弦，停下來在心裡回想 3 秒，再按「開始哼」，把和弦裡的音一個一個哼出來（一次哼一個或好幾個都可以），哼完按「唱完了」（最長 20 秒）。每個音穩穩哼 0.6 秒就收集到。根音、三音、五音都收集到之後，可以把「我的三個音」一起播放，和真正的和弦比比看！</p>
+  <p>聽一個和弦，停下來在心裡回想 3 秒，再按「開始哼」，把和弦裡的音一個一個哼出來（一次哼一個或好幾個都可以），要哼在和和弦一樣的高度（哼成高八度或低八度不算），哼完按「唱完了」（最長 20 秒）。每個音穩穩哼 0.6 秒就收集到。根音、三音、五音都收集到之後，可以把「我的三個音」一起播放，和真正的和弦比比看！</p>
+  <div class="row rng"><span>唱不到嗎？</span><button data-rng="down">⬇ 太高了，唱不到</button><button data-rng="up">⬆ 太低了，唱不到</button><button data-rng="reset">↺ 恢復原本範圍</button><small class="rngtxt"></small></div>
   <div class="row">
     <button class="main" id="g4play">▶ 播放和弦</button>
     <button id="g4arp">分解和弦提示</button>
@@ -361,10 +362,14 @@ const pick = a => a[rand(a.length)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = id => document.getElementById(id);
 
-// 題目聲音：鐘琴 / 女聲 / 男聲（男聲自動低八度）
-let timbre = 'bell';
-try { timbre = localStorage.getItem('timbre') || 'bell'; } catch {}
+// 聲音模式：女生／男生（2026-12-24 老師：拿掉鐘琴，只要男聲和女聲）。
+// 題目都先用「女生音域」寫（A3～E5＝57～76），男生模式整個低八度（A2～E4＝45～64）。
+// 這兩個範圍是老師錄音不會失真的範圍，也是學生自己的聲音最好唱的範圍。
+// （人聲還沒載入、或載入失敗時，程式內部仍會暫時用鐘琴的聲音代替，但沒有鐘琴按鈕）
+let timbre = 'female';
+try { timbre = localStorage.getItem('timbre') === 'male' ? 'male' : 'female'; } catch {}
 const sh = () => timbre === 'male' ? -12 : 0;
+const LO = 57, HI = 76;                                    // 女生音域 A3～E5（男生再減 12）
 // 人聲「啊——」：鋸齒波（像聲帶振動）→ 三個共振峰濾波器（像口腔形狀）＋ 輕微抖音
 const FORMANTS = {
   female: [[850, 90, 1], [1220, 100, 0.5], [2810, 150, 0.22]],
@@ -607,7 +612,7 @@ function micGate() {
     b.disabled = off;
   }
   for (const id of ['g2play', 'g2again', 'g3play', 'g4play', 'g4arp', 'g4all', 'g4cmp']) $(id).disabled = !!recG;   // 錄音中不能再聽題目
-  document.querySelectorAll('#g4t button').forEach(b => b.disabled = !!recG);
+  document.querySelectorAll('#g4t button, [data-rng]').forEach(b => b.disabled = !!recG);
 }
 setInterval(micGate, 100);
 const micReady = id => { micGate(); return !$(id).disabled; };
@@ -676,6 +681,12 @@ async function playMine(url) {
   }
 }
 const cents = c => `${Math.abs(Math.round(c))} 音分`;
+// 唱錯八度（2026-12-24 老師要求：②③④只把自己模式的音域當標準答案，唱成高八度、低八度要告訴學生，並提醒八度的觀念）
+// raw＝實際差幾音分 → c＝不管八度差幾音分（-600～600）、oct＝差幾個八度（0＝高度正確）
+const octOf = raw => { const c = fold(raw); return { c, oct: Math.round((raw - c) / 1200) }; };
+const octWord = o => o > 0 ? '高八度' : '低八度';
+const OCT_TIP = '💡 八度的觀念：Do 和高 Do 音名一樣、聽起來很像，但高 Do 比 Do 高了「八度」（頻率剛好兩倍），是不同的高度。'
+  + '這一關要唱在和題目一樣的高度：女生聲音模式唱 A3～E5，男生聲音模式唱 A2～E4。男生的聲音本來就比女生低八度，所以男生請選「👨 男生聲音」，女生、兒童請選「👩 女生聲音」。';
 const howFar = c => Math.abs(c) < 15 ? '幾乎完全準' : Math.abs(c) < 40 ? (c > 0 ? '有一點點偏高' : '有一點點偏低') : c > 0 ? '偏高' : '偏低';
 // 音準圖：中間的線＝目標音，綠色帶＝算唱準的範圍；線在上面＝偏高，在下面＝偏低
 // cols：[{ label: 音名, c: 偏差音分（null＝沒唱到）, pts: [[x 0~1, 偏差音分], …]（③ 的連續曲線用） }]
@@ -691,6 +702,7 @@ function drawPitch(cv, cols, tol) {
   g.fillStyle = '#e63e6d'; g.fillText('偏高', 6 * dpr, Y(R * 0.75));
   g.fillStyle = '#1f9d55'; g.fillText('目標', 6 * dpr, Y(0));
   g.fillStyle = '#3a6df0'; g.fillText('偏低', 6 * dpr, Y(-R * 0.75));
+  if (cols.some(c => c.oct || c.pts?.some(p => p[2]))) { g.fillStyle = '#f08c00'; g.textAlign = 'right'; g.fillText('橘色＝唱成高八度或低八度', W - 8 * dpr, top + 6 * dpr); g.textAlign = 'left'; }
   const cw = (W - L) / cols.length;
   cols.forEach((col, i) => {
     const x0 = L + i * cw;
@@ -701,16 +713,16 @@ function drawPitch(cv, cols, tol) {
       for (let k = 1; k < col.pts.length; k++) {
         const [xa, ca] = col.pts[k - 1], [xb, cb] = col.pts[k];
         if (ca == null || cb == null) continue;
-        g.strokeStyle = Math.abs(cb) <= tol ? '#1f9d55' : cb > 0 ? '#e63e6d' : '#3a6df0';
+        g.strokeStyle = col.pts[k][2] ? '#f08c00' : Math.abs(cb) <= tol ? '#1f9d55' : cb > 0 ? '#e63e6d' : '#3a6df0';   // 橘色＝唱錯八度
         g.beginPath(); g.moveTo(x0 + xa * cw, Y(ca)); g.lineTo(x0 + xb * cw, Y(cb)); g.stroke();
       }
     } else if (col.c == null) {
       g.fillStyle = '#999'; g.fillText('沒唱到', x0 + cw / 2, Y(0) - 16 * dpr);
     } else {                                            // 每個音一個點（②）
-      const y = Y(col.c), ok = Math.abs(col.c) <= tol;
-      g.fillStyle = ok ? '#1f9d55' : col.c > 0 ? '#e63e6d' : '#3a6df0';
+      const y = Y(col.c), ok = Math.abs(col.c) <= tol && !col.oct;
+      g.fillStyle = col.oct ? '#f08c00' : ok ? '#1f9d55' : col.c > 0 ? '#e63e6d' : '#3a6df0';   // 橘色＝唱錯八度
       g.beginPath(); g.arc(x0 + cw / 2, y, 9 * dpr, 0, 7); g.fill();
-      g.fillStyle = '#1b1b1b'; g.fillText((col.c > 0 ? '+' : '') + Math.round(col.c), x0 + cw / 2, y + (col.c > 0 ? 20 : -20) * dpr);
+      g.fillStyle = '#1b1b1b'; g.fillText((col.oct ? octWord(col.oct) + ' ' : '') + (col.c > 0 ? '+' : '') + Math.round(col.c), x0 + cw / 2, y + (col.c > 0 ? 20 : -20) * dpr);
     }
   });
 }
@@ -821,7 +833,8 @@ function show(t) {
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.tab));
 
 /* ================= ① 聽音辨識 ================= */
-let q1 = null, lv = 1, streak = 0;
+let q1 = null, lv = 1, streak = 0, same1 = 0;           // same1：這回合已經出了幾題「一樣高」
+const SAME_MAX = 5;                                        // 每 10 題，答案「一樣高」最多 5 題（2026-12-24 老師要求）
 const GAPS = { 1: [5, 12], 2: [2, 4], 3: [1, 2] };
 const KIND = { up: '右邊較高', down: '左邊較高', same: '一樣高' };   // up＝第二個音（右邊）較高
 // 播放兩個音，同時讓左邊、右邊的框亮起來，學生看得出哪個音是哪一邊
@@ -832,13 +845,14 @@ async function playPair(notes) {
     setTimeout(() => $(id).classList.remove('lit'), ms + 750);
   });
 }
-RESET.g1 = () => { q1 = null; lv = 1; streak = 0; $('g1lv').textContent = 1; say('g1m', '按「播放題目」開始'); };
+RESET.g1 = () => { q1 = null; lv = 1; streak = 0; same1 = 0; $('g1lv').textContent = 1; say('g1m', '按「播放題目」開始'); };
 $('g1play').onclick = () => {
   if (rd.g1.done) return;
   if (!q1) {
     const [a, b] = GAPS[lv], gap = a + rand(b - a + 1);
-    const kind = pick(['up', 'down', 'up', 'down', 'same']);
-    const lo = kind === 'down' ? 55 + gap : 55, hi = kind === 'up' ? 77 - gap : 77;   // 兩個音都在錄音範圍內
+    const kind = pick(same1 < SAME_MAX ? ['up', 'down', 'up', 'down', 'same'] : ['up', 'down']);
+    if (kind === 'same') same1++;
+    const lo = kind === 'down' ? LO + gap : LO, hi = kind === 'up' ? HI - gap : HI;   // 兩個音都在這個模式的音域內（不會失真）
     const first = lo + rand(hi - lo + 1);
     q1 = { kind, notes: [first, kind === 'same' ? first : kind === 'up' ? first + gap : first - gap] };
     say('g1m', '請作答（可以再按播放多聽幾次）');
@@ -860,8 +874,40 @@ document.querySelectorAll('#g1 [data-a]').forEach(b => b.onclick = () => {
   q1 = null; rNext('g1');
 });
 
+/* ================= 我的題目範圍：唱不到可以調整（②③④） ================= */
+// 2026-12-24 老師要求：有錄音的關卡加「太高了／太低了，唱不到」，讓題目調整音階範圍。
+// 只會在這個模式的音域（女 A3～E5、男 A2～E4）裡面縮小，不會超出去（超出去錄音會失真）；
+// 最少保留 MIN_SPAN 個半音（7 個音的旋律、和弦才排得下）。男女分開記在 localStorage 'myRange'（用女生音域寫）。
+const WHITE = [57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76];   // A3～E5 的大調音階音，範圍的邊界只停在這些音
+const MIN_SPAN = 10;
+const LETTER = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const noteName = m => LETTER[m % 12] + (Math.floor(m / 12) - 1);
+const okRng = r => Array.isArray(r) && WHITE.includes(r[0]) && WHITE.includes(r[1]) && r[1] - r[0] >= MIN_SPAN;
+const myRng = { female: [LO, HI], male: [LO, HI] };
+try { const v = JSON.parse(localStorage.getItem('myRange')) || {}; for (const k of ['female', 'male']) if (okRng(v[k])) myRng[k] = v[k]; } catch {}
+const rng = () => myRng[timbre];
+function showRng() {
+  const [lo, hi] = rng(), changed = lo > LO || hi < HI;
+  document.querySelectorAll('.rngtxt').forEach(e => e.textContent = `目前題目範圍：${noteName(lo + sh())}～${noteName(hi + sh())}${changed ? '（已調整）' : ''}`);
+}
+// dir：'down'＝太高了、'up'＝太低了、'reset'＝恢復；cur＝這一題的音。回傳新的範圍，沒辦法再調就回傳 null
+function newRng(dir, cur) {
+  let [lo, hi] = rng();
+  if (dir === 'reset') return lo === LO && hi === HI ? null : [LO, HI];
+  if (dir === 'down') {                                    // 這一題最高的音（和更高的音）不要了
+    const top = cur?.length ? Math.min(Math.max(...cur), hi) : hi;
+    let h = Math.max(...WHITE.filter(w => w < top), WHITE[0]);
+    if (h < lo + MIN_SPAN) h = WHITE.find(w => w >= lo + MIN_SPAN);
+    return h < hi ? [lo, h] : null;
+  }
+  const bot = cur?.length ? Math.max(Math.min(...cur), lo) : lo;   // 這一題最低的音（和更低的音）不要了
+  let l = Math.min(...WHITE.filter(w => w > bot), WHITE.at(-1));
+  if (l > hi - MIN_SPAN) l = [...WHITE].reverse().find(w => w <= hi - MIN_SPAN);
+  return l > lo ? [l, hi] : null;
+}
+
 /* ================= ② 旋律形狀 ================= */
-// 4 個音：原本 6 種有名字的形狀；5、6 個音：隨機產生上下形狀，用箭頭表示（不會有相同的音連在一起）
+// 4 個音：原本 6 種有名字的形狀；5、6、7 個音：隨機產生上下形狀，用箭頭表示（不會有相同的音連在一起）
 const SHAPES = [
   { n: '一路往上', d: [1, 1, 1] }, { n: '一路往下', d: [-1, -1, -1] },
   { n: '先上後下', d: [1, 1, -1] }, { n: '先下後上', d: [-1, -1, 1] },
@@ -870,7 +916,7 @@ const SHAPES = [
 const PENTA = [57, 60, 62, 64, 67, 69, 72, 74, 76];
 let q2 = null, n2 = 4, sing2 = null, g2fin = null;      // sing2：答對後可以唱的那一題
 // 畫旋律：照「真實音高」等比例畫（像五線譜，越高的音畫得越高；三個選項用同一把尺），每個點標音名
-const PNAME = { 57: '低La', 60: 'Do', 62: 'Re', 64: 'Mi', 67: 'Sol', 69: 'La', 72: '高Do', 74: '高Re', 76: '高Mi' };
+const PNAME = { 57: '低La', 59: '低Si', 60: 'Do', 62: 'Re', 64: 'Mi', 65: 'Fa', 67: 'Sol', 69: 'La', 71: 'Si', 72: '高Do', 74: '高Re', 76: '高Mi' };   // ③也用
 function shapeSvg(notes) {
   const W = 220, top = 22, bot = 128, Y = m => top + (76 - m) / (76 - 57) * (bot - top);
   const pts = notes.map((m, i) => [24 + i * (W - 48) / (notes.length - 1), Y(m)]);
@@ -879,14 +925,16 @@ function shapeSvg(notes) {
   return `<svg viewBox="0 0 ${W} 140">${lines}<polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="6.5" fill="#e63e6d"/>`).join('')}${labels}</svg>`;
 }
 // 依形狀產生旋律：每步走 1～2 個五聲音階的音，而且整段一定落在 57～76 之內（不會被擠成同一個音）
+const penta = () => PENTA.filter(m => m >= rng()[0] && m <= rng()[1]);   // 在「我的題目範圍」裡的五聲音階
+const spanOf = d => { let y = 0, lo = 0, hi = 0; for (const s of d) { y += s; lo = Math.min(lo, y); hi = Math.max(hi, y); } return hi - lo; };
 function melodyFor(d) {
-  const steps = d.map(s => s * (1 + rand(2)));
+  const P = penta(), steps = d.map(s => s * (1 + rand(2)));
   const span = () => { let y = 0, lo = 0, hi = 0; for (const s of steps) { y += s; lo = Math.min(lo, y); hi = Math.max(hi, y); } return [lo, hi]; };
   let [lo, hi] = span();
-  while (hi - lo > PENTA.length - 1) { const k = steps.findIndex(s => Math.abs(s) > 1); steps[k] = Math.sign(steps[k]); [lo, hi] = span(); }
-  let i = -lo + rand(PENTA.length - (hi - lo));
-  const notes = [PENTA[i]];
-  for (const s of steps) notes.push(PENTA[i += s]);
+  while (hi - lo > P.length - 1) { const k = steps.findIndex(s => Math.abs(s) > 1); if (k < 0) break; steps[k] = Math.sign(steps[k]); [lo, hi] = span(); }
+  let i = -lo + rand(Math.max(1, P.length - (hi - lo)));
+  const notes = [P[i]];
+  for (const s of steps) notes.push(P[i += s]);
   return notes;
 }
 document.querySelectorAll('#n2 button').forEach(b => b.onclick = () => {
@@ -897,12 +945,13 @@ document.querySelectorAll('#n2 button').forEach(b => b.onclick = () => {
 });
 function newQ2() {
   let opts;
-  if (n2 === 4) opts = [...SHAPES].sort(() => Math.random() - 0.5).slice(0, 3);
+  const K = penta().length;                                // 範圍調小時，太寬的形狀就不出
+  if (n2 === 4) opts = SHAPES.filter(o => spanOf(o.d) <= K - 1).sort(() => Math.random() - 0.5).slice(0, 3);
   else {
     const seen = new Set(); opts = [];
-    while (opts.length < 3) {
+    for (let tries = 0; opts.length < 3 && tries < 2000; tries++) {
       const d = Array.from({ length: n2 - 1 }, () => rand(2) ? 1 : -1), key = d.join();
-      if (!seen.has(key)) { seen.add(key); opts.push({ d, n: d.map(s => s > 0 ? '↗' : '↘').join('') }); }
+      if (!seen.has(key) && spanOf(d) <= K - 1) { seen.add(key); opts.push({ d, n: d.map(s => s > 0 ? '↗' : '↘').join('') }); }
     }
   }
   const ans = rand(3), mel = opts.map(o => melodyFor(o.d));   // 每個選項都有自己的真實音高
@@ -912,17 +961,17 @@ function newQ2() {
     if (!q2 || rd.g2.done) return;
     const more = rd.g2.q < ROUNDS.g2 ? '按「播放旋律」聽下一題' : '';
     $('g2c').querySelector(`[data-k="${q2.ans}"]`).classList.add('right');      // 標出正確答案
-    if (+b.dataset.k === q2.ans) { rPoint('g2'); say('g2m', '答對了！要不要挑戰把旋律唱出來？唱準再加 2 分', 'good'); openSing(q2.notes); }
+    if (+b.dataset.k === q2.ans) { rPoint('g2'); say('g2m', '答對了！要不要挑戰把旋律唱出來？唱準再加 2 分', 'good'); openSing(q2.notes, q2.opts[q2.ans].d); }
     else { playSeq(q2.notes.map(n => n + sh())); say('g2m', `答案是「${q2.opts[q2.ans].n}」（綠色那個）。` + more, 'bad'); rNext('g2'); }
     q2 = null;
   });
 }
 // 答對以後：唱唱看（可以不唱，直接按「下一題」）
-function openSing(notes) {
-  sing2 = { notes, got: false };
+function openSing(notes, d) {
+  sing2 = { notes, d, got: false };
   $('g2sing').hidden = false; $('g2ana').hidden = true;
   $('g2next').textContent = rd.g2.q >= ROUNDS.g2 ? '看成績 ➜' : '下一題 ➜'; micGate();
-  $('g2sm').textContent = '先停下來，在心裡回想剛才的旋律，再按「🎤 唱唱看」用「啦」唱一次，唱完按「⏹ 唱完了」。';
+  $('g2sm').textContent = '先停下來，在心裡回想剛才的旋律，再按「🎤 唱唱看」用「啦」唱在和題目一樣的高度，唱完按「⏹ 唱完了」。';
 }
 function closeSing() { stopLoop(); sing2 = null; g2fin = null; $('g2sing').hidden = true; return rNext('g2'); }
 RESET.g2 = () => { q2 = null; sing2 = null; $('g2sing').hidden = true; $('g2c').innerHTML = ''; say('g2m', '按「播放旋律」開始'); };
@@ -957,7 +1006,8 @@ function segNotes(frames) {
   for (const s of segs) { const p = out.at(-1); if (p && Math.abs(p.m - s.m) < 0.5) { p.m = (p.m * p.d + s.m * s.d) / (p.d + s.d); p.d += s.d; } else out.push({ ...s }); }
   return out;
 }
-// 把唱出來的音和正確的音一一對齊（允許少唱或多出短短的雜音），回傳每個音差多少音分（沒唱到＝null）
+// 把唱出來的音和正確的音一一對齊（允許少唱或多出短短的雜音），回傳每個音「實際」差多少音分（沒唱到＝null）
+// 對齊時不管八度（唱錯八度也對得上），判斷時才看八度
 function alignNotes(targets, segs) {
   const N = targets.length, K = segs.length, INF = 1e9;
   const cost = (i, j) => Math.min(300, Math.abs(fold((segs[j].m - targets[i]) * 100))) / 100;
@@ -971,7 +1021,7 @@ function alignNotes(targets, segs) {
   }
   const res = new Array(N).fill(null);
   for (let i = N, j = K; i || j;) {
-    if (B[i][j] === 1) { res[i - 1] = fold((segs[j - 1].m - targets[i - 1]) * 100); i--; j--; }
+    if (B[i][j] === 1) { res[i - 1] = (segs[j - 1].m - targets[i - 1]) * 100; i--; j--; }
     else if (B[i][j] === 2) i--; else j--;
   }
   return res;
@@ -988,19 +1038,24 @@ $('g2mic').onclick = async () => {
     const pr = recStop(); stopLoop(); const url = await pr;
     g2fin = null;
     if (!sing2) return;
-    const dev = alignNotes(notes, segNotes(frames));
-    const ok = dev.every(c => c != null && Math.abs(c) <= TOL2);
+    const dev = alignNotes(notes, segNotes(frames)).map(r => r == null ? null : octOf(r));
+    const ok = dev.every(d => d && Math.abs(d.c) <= TOL2 && !d.oct);
+    const octN = dev.filter(d => d && d.oct && Math.abs(d.c) <= TOL2);   // 音準對、但唱錯八度的音
     let text;
     if (!voiced) text = '沒有聽到你的聲音，請靠近麥克風、大聲一點再唱一次。';
     else if (ok) {
       text = sing2.got ? '🎉 又唱準了！（這題已經加過分了）' : '🎉 唱準了！加 2 分！';
       if (!sing2.got) { sing2.got = true; rd.g2.bonus += BONUS.g2; rPoint('g2', BONUS.g2); }
     } else {
-      const bad = dev.map((c, i) => c == null ? `第 ${i + 1} 個音沒聽到` : Math.abs(c) > TOL2 ? `第 ${i + 1} 個音${c > 0 ? '偏高' : '偏低'} ${cents(c)}` : '').filter(Boolean);
-      text = `差一點！${bad.join('；')}。（100 音分＝半音）聽聽自己的錄音，再唱一次看看！`;
+      const allOct = octN.length === dev.length && octN.every(d => d.oct === octN[0].oct);
+      const bad = dev.map((d, i) => d == null ? `第 ${i + 1} 個音沒聽到` : Math.abs(d.c) > TOL2 ? `第 ${i + 1} 個音${d.c > 0 ? '偏高' : '偏低'} ${cents(d.c)}${d.oct ? `（而且是${octWord(d.oct)}）` : ''}` : d.oct ? `第 ${i + 1} 個音唱成${octWord(d.oct)}` : '').filter(Boolean);
+      text = allOct
+        ? `旋律的音都唱對了，但整段唱成了「${octWord(octN[0].oct)}」！再唱一次，這次唱在和題目一樣的高度。`
+        : `差一點！${bad.join('；')}。（100 音分＝半音）聽聽自己的錄音，再唱一次看看！`;
+      if (octN.length) text += '<br>' + OCT_TIP;
     }
     $('g2sm').textContent = ok ? '' : '可以再按「🎤 唱唱看」重唱，或按「下一題」。';
-    showAna('g2ana', notes.map((n, i) => ({ label: `${i + 1}. ${PNAME[sing2.notes[i]]}`, c: dev[i] })), TOL2, text, url,
+    showAna('g2ana', notes.map((n, i) => ({ label: `${i + 1}. ${PNAME[sing2.notes[i]]}`, c: dev[i]?.c ?? null, oct: dev[i]?.oct })), TOL2, text, url,
       [['🔊 聽正確旋律', () => playSeq(notes)]]);
   };
   runLoop(dt => {
@@ -1014,15 +1069,14 @@ $('g2mic').onclick = async () => {
 };
 
 /* ================= ③ 唱出音高 ================= */
-const MAJOR = [0, 2, 4, 5, 7, 9, 11, 12];
+const T3 = Object.keys(PNAME).map(Number);                 // 目標音：A3～E5 的大調音階音（男生模式再低八度）
 let target = null, got3 = false;
 function newTarget() {
-  target = +$('range').value + pick(MAJOR); $('g3t').textContent = nameOf(target); got3 = false; mustHear.g3 = true;
+  target = pick(T3.filter(m => m >= rng()[0] && m <= rng()[1])); $('g3t').textContent = PNAME[target]; got3 = false; mustHear.g3 = true;
   $('g3ana').hidden = true; $('g3next').textContent = '跳過這題';
 }
-$('range').onchange = newTarget;
 RESET.g3 = () => { newTarget(); say('g3m', '先聽目標音，在心裡回想 3 秒，再按「開始唱」'); };
-const hear3 = () => { mustHear.g3 = false; playSeq([target], 1.2); };
+const hear3 = () => { mustHear.g3 = false; playSeq([target + sh()], 1.2); };
 const nextQ3 = () => { if (rNext('g3')) { newTarget(); hear3(); say('g3m', '下一題：先聽，在心裡回想 3 秒，再唱'); } };
 $('g3next').onclick = () => { if (!rd.g3.done) { stopLoop(); nextQ3(); } };
 $('g3play').onclick = () => { if (target == null) newTarget(); hear3(); };
@@ -1035,27 +1089,30 @@ $('g3mic').onclick = async () => {
   if (!await needMic('g3m')) return;
   $('g3ana').hidden = true;
   say('g3m', '● 錄音中：對著麥克風唱「啦——」，唱完按「⏹ 唱完了」（最長 20 秒）');
-  const tgt = target, pts = []; let t = 0, held = 0, best = 0, voiced = 0, ended = false;
+  const tgt = target + sh(), pts = []; let t = 0, held = 0, best = 0, voiced = 0, octV = 0, octSum = 0, ended = false;
   // 結束（學生按「唱完了」或滿 20 秒）：停止錄音，這時才告訴他有沒有唱準，並畫出偏高偏低的圖
   const finish = g3fin = async () => {
     if (ended) return; ended = true; g3fin = null;
     const pr = recStop(); stopLoop(); const url = await pr;
     const passed = best >= HOLD3;
+    const octWrong = !passed && octV >= Math.max(0.6, voiced * 0.4);   // 大部分時間音名對、但唱錯八度
     if (passed && !got3) { got3 = true; rPoint('g3'); }
     const vs = pts.filter(p => p[1] != null);
     if (!vs.length) return say('g3m', '沒有聽到聲音，請靠近麥克風再唱一次', 'bad');
     say('g3m', passed ? '唱準了！' : '聽聽看自己唱得怎麼樣', passed ? 'good' : '');
     const t0 = vs[0][0], t1 = vs.at(-1)[0], span = Math.max(0.5, t1 - t0);
-    const curve = pts.filter(p => p[0] >= t0 && p[0] <= t1).map(([x, c]) => [(x - t0) / span, c]);
+    const curve = pts.filter(p => p[0] >= t0 && p[0] <= t1).map(([x, c, o]) => [(x - t0) / span, c, o]);
     const med = median(vs.slice(-90).map(p => p[1]));      // 最後大約 1.5 秒
-    const text = passed
+    const text = octWrong
+      ? `音名唱對了，但你唱成了「${octWord(octSum)}」！要唱在和目標音一樣的高度才算過關，再試一次。<br>${OCT_TIP}`
+      : passed
       ? `唱準了！最後穩定的時候，你的聲音${howFar(med)}（差 ${cents(med)}，100 音分＝半音）。`
       : Math.abs(med) < TOL3 && voiced < HOLD3
         ? `音很準（差 ${cents(med)}）！不過要穩穩唱滿 ${HOLD3} 秒才過關，再按「🎤 開始唱」，這次唱長一點！`
       : Math.abs(med) < TOL3
         ? `很接近了！你的聲音大多${howFar(med)}（差 ${cents(med)}），但有時候會跑出綠色範圍。看看圖，試著唱得更穩一點！`
         : `這次還沒唱準：你的聲音大多${howFar(med)}，差了大約 ${cents(med)}（100 音分＝半音）。聽聽自己的錄音，再按「🎤 開始唱」試一次！`;
-    showAna('g3ana', [{ label: `目標音 ${nameOf(tgt)}（線在上面＝偏高，在下面＝偏低）`, pts: curve }], TOL3, text, url,
+    showAna('g3ana', [{ label: `目標音 ${PNAME[target] ?? nameOf(tgt)}（線在上面＝偏高，在下面＝偏低）`, pts: curve }], TOL3, text, url,
       [['🔊 聽目標音', () => playSeq([tgt], 1.2)]]);
     if (passed) $('g3next').textContent = rd.g3.q >= ROUNDS.g3 ? '看成績 ➜' : '下一題 ➜';
   };
@@ -1064,8 +1121,9 @@ $('g3mic').onclick = async () => {
     const v = listen();
     if (v?.m == null) pts.push([t, null]);
     else {
-      const c = fold((v.m - tgt) * 100); pts.push([t, c]); voiced += dt;
-      held = Math.abs(c) < TOL3 ? held + dt : Math.max(0, held - dt);   // 錄音中不顯示準不準，唱完才說
+      const { c, oct } = octOf((v.m - tgt) * 100); pts.push([t, c, oct]); voiced += dt;
+      if (oct && Math.abs(c) < TOL3) { octV += dt; octSum += oct; }      // 音名對、但唱錯八度
+      held = Math.abs(c) < TOL3 && !oct ? held + dt : Math.max(0, held - dt);   // 錄音中不顯示準不準，唱完才說
       best = Math.max(best, held);
     }
     if (t > REC_MAX) { finish(); return false; }
@@ -1076,8 +1134,9 @@ $('g3mic').onclick = async () => {
 function setTimbre(t) {
   timbre = t; try { localStorage.setItem('timbre', t); } catch {}
   document.querySelectorAll('#timbreRow button').forEach(b => b.className = b.dataset.t === t ? 'on' : '');
-  if (t === 'bell') vStatus(''); else if (vOK) vStatus('✓ 老師的聲音');
-  if (t !== 'bell') { $('range').value = t === 'male' ? '48' : '60'; target = null; mustHear.g3 = true; $('g3t').textContent = '–'; }  // ③ 的音域跟著換
+  if (vOK) vStatus('✓ 老師的聲音');
+  mustHear.g3 = mustHear.g4 = true;                        // 換了男女，題目高度變了，要重新聽
+  showRng();
 }
 document.querySelectorAll('#timbreRow button').forEach(b => b.onclick = () => { setTimbre(b.dataset.t); playSeq([60 + sh(), 64 + sh(), 67 + sh()], 0.45); });
 setTimbre(timbre);
@@ -1089,8 +1148,10 @@ const ROLES = ['根音', '三音', '五音'];
 const TOL4 = 45, HOLD4 = 0.6;                              // 差 45 音分以內、穩穩哼 0.6 秒，就收集到這個音
 const signed = c => (c > 0 ? '+' : '') + Math.round(c);
 let chord = null, g4fin = null;
-function newChord() {
-  const root = 55 + rand(10), minor = Math.random() < 0.4;
+function newChord(near, keepMinor) {
+  const [lo, hi] = rng(), top = hi - 7;                   // 整個和弦在「我的題目範圍」裡（原本根音 A3～A4，五音最高 E5）
+  const root = near == null ? lo + rand(top - lo + 1) : Math.max(lo, Math.min(top, near));
+  const minor = keepMinor ?? Math.random() < 0.4;
   chord = { notes: [root, root + (minor ? 3 : 4), root + 7], found: [0, 0, 0], dev: [null, null, null], clip: [null, null, null], name: nameOf(root) + (minor ? ' 小三和弦' : ' 大三和弦') };
   mustHear.g4 = true;
   $('g4name').textContent = chord.name; $('g4ana').hidden = true;
@@ -1139,18 +1200,19 @@ function clipOf(buf, t0, t1) {
   for (let i = 0; i < x.length; i++) x[i] = x[i] / p * Math.min(1, i / f, (x.length - 1 - i) / f);
   const out = ac().createBuffer(1, x.length, sr); out.getChannelData(0).set(x); return out;
 }
-// 這次錄音裡，每個和弦音「連續落在 ±45 音分內」最長的一段（中間斷 0.15 秒以內不算斷；高低八度都算）
-function runsOf(frames, notes) {
+// 這次錄音裡，每個和弦音「連續落在 ±45 音分內」最長的一段（中間斷 0.15 秒以內不算斷）。
+// octave＝false：要在正確的高度；octave＝true：找「音名對、但唱錯八度」的段落（用來提醒）
+function runsOf(frames, notes, octave = false) {
   return notes.map(n => {
     let best = null, cur = null, gap = 0;
     const close = () => { if (cur && (!best || cur.t1 - cur.t0 > best.t1 - best.t0)) best = cur; cur = null; };
     for (const f of frames) {
-      const c = f.m == null ? null : fold((f.m - n) * 100);
+      const o = f.m == null ? null : octOf((f.m - n) * 100), c = o && (!!o.oct === octave) ? o.c : null;
       if (c != null && Math.abs(c) < TOL4) { if (!cur) cur = { t0: f.t, cs: [] }; cur.t1 = f.t; cur.cs.push(c); gap = 0; }
       else if (cur && (gap += f.dt) > 0.15) { close(); gap = 0; }
     }
     close();
-    return best && best.t1 - best.t0 >= HOLD4 ? { t0: best.t0, t1: best.t1, c: median(best.cs) } : null;
+    return best && best.t1 - best.t0 >= HOLD4 ? { t0: best.t0, t1: best.t1, c: median(best.cs), oct: octave ? octOf((median(frames.filter(f => f.t >= best.t0 && f.t <= best.t1 && f.m != null).map(f => f.m)) - n) * 100).oct : 0 } : null;
   });
 }
 $('g4mic').onclick = async () => {
@@ -1159,15 +1221,15 @@ $('g4mic').onclick = async () => {
   if (!await needMic('g4m')) return;
   $('g4ana').hidden = true;
   say('g4m', '● 錄音中：把和弦裡的音一個一個哼出來，每個音穩穩哼一下，哼完按「⏹ 唱完了」（最長 20 秒）');
-  const ch = chord, frames = [], T0 = performance.now(); let t = 0, voiced = 0, ended = false;
+  const ch = chord, real = chord.notes.map(n => n + sh()), frames = [], T0 = performance.now(); let t = 0, voiced = 0, ended = false;
   // 結束（學生按「唱完了」或滿 20 秒）：這時才分析、收集、畫圖
   const finish = g4fin = async () => {
     if (ended) return; ended = true; g4fin = null;
     const pr = recStop(); stopLoop(); const url = await pr;
     if (chord !== ch) return;
-    const cols = near => ch.notes.map((n, i) => ({ label: `${ROLES[i]} ${nameOf(n)}`, c: ch.dev[i] ?? near?.[i]?.c ?? null }));
+    const cols = near => ch.notes.map((n, i) => ({ label: `${ROLES[i]} ${nameOf(n)}`, c: ch.dev[i] ?? near?.[i]?.c ?? null, oct: ch.found[i] ? 0 : near?.[i]?.oct }));
     if (!voiced) { say('g4m', '沒有聽到你的聲音，請靠近麥克風再哼一次。', 'bad'); return showAna('g4ana', cols(), TOL4, '沒有聽到你的聲音。', url); }
-    const runs = runsOf(frames, ch.notes), got = [];
+    const runs = runsOf(frames, real), octRuns = runsOf(frames, real, true), got = [];
     let buf = null;                                        // 把錄音解開，才能剪下每個音
     if (url && runs.some((r, i) => r && !ch.found[i])) { try { buf = await decode(ac(), await (await fetch(url)).arrayBuffer()); } catch {} }
     if (chord !== ch) return;
@@ -1180,14 +1242,17 @@ $('g4mic').onclick = async () => {
     // 沒收集到的音：看看有沒有哼到「接近」的音，告訴他偏高還是偏低
     const near = ROLES.map(() => null);
     for (const sg of segNotes(frames).filter(x => x.d >= 0.25)) {
-      const cs = ch.notes.map(n => fold((sg.m - n) * 100));
-      const k = cs.reduce((a, c, j) => Math.abs(c) < Math.abs(cs[a]) ? j : a, 0);
-      if (!ch.found[k] && (!near[k] || sg.d > near[k].d)) near[k] = { c: cs[k], d: sg.d };
+      const os = real.map(n => octOf((sg.m - n) * 100));
+      const k = os.reduce((a, o, j) => Math.abs(o.c) < Math.abs(os[a].c) ? j : a, 0);
+      if (!ch.found[k] && (!near[k] || sg.d > near[k].d)) near[k] = { c: os[k].c, oct: os[k].oct, d: sg.d };
     }
+    octRuns.forEach((r, i) => { if (r && !ch.found[i]) near[i] = { c: r.c, oct: r.oct, d: r.t1 - r.t0, long: true }; });
     drawTones();
     const left = ROLES.filter((_, i) => !ch.found[i]), lines = [];
     if (got.length) lines.push('這次收集到：' + got.map(i => `${ROLES[i]}（${howFar(ch.dev[i])}，${signed(ch.dev[i])} 音分）`).join('、'));
-    near.forEach((x, i) => { if (x) lines.push(Math.abs(x.c) < TOL4 ? `${ROLES[i]}很準，但要穩穩哼久一點（至少 ${HOLD4} 秒）` : `有一個音接近${ROLES[i]}，但${x.c > 0 ? '偏高' : '偏低'} ${cents(x.c)}`); });
+    near.forEach((x, i) => { if (x) lines.push(x.oct && Math.abs(x.c) < TOL4 ? `${ROLES[i]}的音名對了，但哼成了「${octWord(x.oct)}」，要哼在和和弦一樣的高度`
+      : Math.abs(x.c) < TOL4 ? `${ROLES[i]}很準，但要穩穩哼久一點（至少 ${HOLD4} 秒）` : `有一個音接近${ROLES[i]}，但${x.c > 0 ? '偏高' : '偏低'} ${cents(x.c)}${x.oct ? `（而且是${octWord(x.oct)}）` : ''}`); });
+    if (near.some(x => x?.oct)) lines.push(OCT_TIP);
     if (!lines.length) lines.push('這次沒有找到和弦裡的音');
     if (left.length) lines.push(`還差：${left.join('、')}。聽聽自己的錄音，再試一次！`);
     else if (ch.clip.every(Boolean)) lines.push('🎉 三個音都收集到了！按「🎵 我的三個音一起播」，再按「🔊 聽和弦比比看」！');
@@ -1204,6 +1269,31 @@ $('g4mic').onclick = async () => {
   });
   recUI('g4'); recStart();
 };
+
+/* ================= 「太高了／太低了，唱不到」按鈕（②③④） ================= */
+document.querySelectorAll('[data-rng]').forEach(b => b.onclick = () => {
+  const g = b.closest('.panel').id, dir = b.dataset.rng, m = g + 'm';
+  if (recG || rd[g].done) return;
+  const cur = g === 'g2' ? (sing2?.notes || q2?.notes) : g === 'g3' ? (target == null ? null : [target]) : chord?.notes;
+  const r = newRng(dir, cur);
+  if (!r) return say(m, dir === 'reset' ? '現在就是原本的範圍喔！' : '範圍已經調到最小了。如果還是唱不到，請跟老師說，老師會幫你找適合的練習方法。', 'bad');
+  myRng[timbre] = r; try { localStorage.setItem('myRange', JSON.stringify(myRng)); } catch {}
+  showRng();
+  const txt = `好，題目範圍改成 ${noteName(r[0] + sh())}～${noteName(r[1] + sh())}。`;
+  // 這一題還沒拿到分數：馬上換成新範圍裡的題目，並播放；已經拿到分數：下一題才用新範圍（同一題不會重複得分）
+  if (g === 'g2') {
+    if (sing2 && !sing2.got) { sing2.notes = melodyFor(sing2.d); $('g2ana').hidden = true; playSeq(sing2.notes.map(n => n + sh())); say(m, txt + '同一個形狀的旋律換了高度，聽完回想 3 秒再唱！', 'good'); }
+    else if (q2) { newQ2(); playSeq(q2.notes.map(n => n + sh())); say(m, txt + '換了一題，聽聽看！', 'good'); }
+    else say(m, txt + (sing2 ? '下一題開始用新的範圍。' : '按「播放旋律」開始。'), 'good');
+  } else if (g === 'g3') {
+    if (!got3) { newTarget(); hear3(); say(m, txt + '換了一個目標音，聽完回想 3 秒再唱！', 'good'); }
+    else say(m, txt + '下一題開始用新的範圍。', 'good');
+  } else {
+    if (chord && !chord.found.some(Boolean)) { newChord(chord.notes[0], chord.name.includes('小')); hear4(); say(m, txt + '換了一個和弦，聽完回想 3 秒再哼！', 'good'); }
+    else say(m, txt + '下一題開始用新的範圍。', 'good');
+  }
+});
+showRng();
 
 /* ================= ⑤ 氣聲 ↔ 扎實 ================= */
 // 校正：量出這位學生「最氣」(b) 和「最扎實」(s) 的聲音線索
