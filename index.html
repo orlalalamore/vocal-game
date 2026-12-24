@@ -253,6 +253,9 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 .vmeter .zb{left:0;background:color-mix(in srgb,var(--blue) 30%,var(--card))}
 .vmeter .zs{right:0;background:color-mix(in srgb,var(--red) 30%,var(--card))}
 .vmeter span{position:absolute;top:18px;font-size:14px;font-weight:700}
+.lv5{background:linear-gradient(90deg,#eef4ff 0 20%,#c3d3f7 20% 40%,#8aa8eb 40% 60%,#4f74d1 60% 80%,#1d3d8f 80%)}
+.lv5 span{width:20%;text-align:center;top:auto;bottom:4px;font-size:13px}
+.vmeter.lv5 i{opacity:.85;top:5px;width:30px;height:30px;margin-left:-15px}
 .vmeter i{position:absolute;top:8px;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:var(--ink);left:0;transition:left .08s}
 #g5pc{display:block;width:100%;height:90px;border:3px solid var(--ink);border-radius:14px;background:#fff;margin:0 0 10px}
 #g5cv{display:block;width:100%;height:240px;border:3px solid var(--ink);border-radius:14px;background:#fff;margin:12px 0 10px}
@@ -269,7 +272,7 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
 
 <section class="panel" id="g5" hidden>
   <h2>氣聲 ↔ 扎實</h2>
-  <p>練習「一口氣之中，聲帶慢慢閉合（或慢慢放開）」的控制力：吸一口氣，持續發「啊——」不要換氣，跟著綠色虛線，從氣聲（很多氣、像嘆氣）一點一點變成扎實的聲音，或反過來。漸層越平順、越貼近虛線，分數越高；70 分以上就是一次漂亮的漸層！</p>
+  <p>練習「一口氣之中，聲帶慢慢閉合（或慢慢放開）」的控制力：吸一口氣，持續發「啊——」不要換氣，跟著綠框，每 2 秒往下一格：<b>氣聲 → 偏氣 → 中間 → 偏實 → 扎實</b>（或反過來），一共 10 秒。每一格都做到，分數越高；70 分以上就是一次漂亮的漸層！</p>
   <p><b>🎵 先自己選一個音</b>（任何音都可以，選一個舒服、和校正時差不多高的音），發出聲音後，<b>整個漸層都要保持在同一個音上，音高不改變</b>。<br>
   💡 氣聲和扎實的變化，感覺很像在控制音量，但請盡量維持差不多的音量：不要越來越大聲，也不要氣多到快沒有聲音。</p>
   <div class="calbox" id="g5cb" hidden></div>
@@ -285,8 +288,8 @@ main{max-width:1100px;margin:auto;padding:8px 16px 40px}
   <canvas id="g5cv"></canvas>
   <p class="note" id="g5p" style="margin:0 0 4px">🎵 音高（要保持在同一個音上）</p>
   <canvas id="g5pc"></canvas>
-  <div class="vmeter" style="background:linear-gradient(90deg,#eef4ff,#1d3d8f)"><span style="left:8px">氣聲</span><span style="right:8px;color:#fff">扎實</span><i id="g5dot" style="left:50%"></i></div>
-  <p class="note">即時閉合度：<b id="g5v">–</b> / 100（數字越大越扎實，老師可以用來檢查判斷準不準）</p>
+  <div class="vmeter lv5" id="g5lv"><span style="left:0">氣聲</span><span style="left:20%">偏氣</span><span style="left:40%">中間</span><span style="left:60%;color:#fff">偏實</span><span style="left:80%;color:#fff">扎實</span><i id="g5dot" style="left:50%"></i></div>
+  <p class="note">即時閉合度：<b id="g5v">–</b> / 100（數字越大越扎實，老師可以用來檢查判斷準不準）<span id="g5mic2"></span></p>
   <p class="msg" id="g5m"></p>
   <div class="res" id="g5res" hidden></div>
   <p class="note">每台裝置第一次玩，都要先按「校正我的聲音」。校正時請用平常說話的音高，之後練習也用差不多的音高。</p>
@@ -506,8 +509,18 @@ async function startMic() {
   const src = c.createMediaStreamSource(s); src.connect(an);
   const raw = new Float32Array(4096 * k);
   mic = { an, src, raw, buf: k > 1 ? new Float32Array(4096) : raw, k, sr: c.sampleRate / k, stream: s, t0: performance.now() - (noise != null ? 400 : 0) };   // 第二次打開：不用再聽環境
-  fillMics();
+  fillMics(); showMicSet();
   return mic;
+}
+// ⑤ 顯示手機有沒有偷偷打開降噪、自動音量（打開的話，氣聲會被當成雜音濾掉，判斷會不準）—— 2026-12-25 老師的真人錄音
+// （語音備忘錄）用遊戲的算法分析大致正確，但在網頁上玩卻常判錯，所以要看網頁的麥克風是不是被手機加工了
+function showMicSet() {
+  try {
+    const st = mic.stream.getAudioTracks()[0].getSettings(), on = [];
+    if (st.noiseSuppression) on.push('降噪'); if (st.autoGainControl) on.push('自動音量'); if (st.echoCancellation) on.push('回音消除');
+    $('g5mic2').textContent = on.length ? `　⚠ 這台裝置的麥克風打開了「${on.join('、')}」，氣聲可能被濾掉，判斷會不準；建議換用電腦或戴耳機麥克風`
+      : `　🎤 麥克風：原音（沒有降噪、自動音量）`;
+  } catch {}
 }
 // 「🎤 麥克風」選單：列出這台裝置的麥克風（要先允許使用麥克風，才看得到名字）
 async function fillMics() {
@@ -647,7 +660,7 @@ function closure(ft) {
 // 讀一次麥克風：回傳 null（沒聲音）或 { m: 音高(MIDI，可能是 null), f: 這一刻的原始音高 Hz, ft: 原始線索, q: 閉合度 0~1, rms: 音量 }
 const hist = [];
 let qS = null, lastF0 = 200, heard = false;
-const qH = [], Q_TAU = 0.15;
+const qH = [], Q_TAU = 0.3;                       // 2026-12-25 從 0.15 改 0.3（用老師的真人錄音比較，圓點換格次數最少、分數最好）
 // 音量門檻會「自動適應環境」（老師要求：輕輕的氣音就要收得到，不能逼學生大聲而傷到聲帶）
 //  noise＝環境噪音：麥克風剛打開時先聽 0.4 秒；之後遇到更安靜的瞬間馬上下修，
 //         有聲音時只會很慢地往上調（每 15 秒最多 ×2），所以持續發聲不會被當成噪音。
@@ -1511,11 +1524,11 @@ showRng();
 
 /* ================= ⑤ 氣聲 ↔ 扎實 ================= */
 // 校正：量出這位學生「最氣」(b) 和「最扎實」(s) 的聲音線索
-// 2026-12-24 判斷方式改版兩次，舊的校正（voiceCal3、voiceCal4）不能用了，要重新校正一次
+// 判斷方式改版過幾次，舊的校正（voiceCal3、4、5）不能用了，要重新校正一次（現在是 voiceCal6）
 let cal = null;
-try { cal = JSON.parse(localStorage.getItem('voiceCal5')); } catch {}
+try { cal = JSON.parse(localStorage.getItem('voiceCal6')); } catch {}
 const pos = q => q == null ? 50 : q * 100;
-let oldCal = false; try { oldCal = !!(localStorage.getItem('voiceCal3') || localStorage.getItem('voiceCal4')); } catch {}
+let oldCal = false; try { oldCal = ['voiceCal3', 'voiceCal4', 'voiceCal5'].some(k => localStorage.getItem(k)); } catch {}
 const needCal = id => { if (cal) return false; say(id, oldCal ? '判斷方式更新了，變得更細緻！請重新按一次「校正我的聲音」' : '請先按「校正我的聲音」，讓遊戲認識你的氣聲和扎實聲音', 'bad'); return true; };
 // 2026-12-24 改版（老師：要讓學生練一口氣之中聲帶的閉合控制力，不管氣聲→扎實還是倒過來，漸層越細緻越好）：
 // 以前只分「氣聲／扎實」兩格，跳過去就算成功，漸層細不細不影響結果。現在跟著一條平順的虛線：
@@ -1530,10 +1543,73 @@ const needCal = id => { if (cal) return false; say(id, oldCal ? '判斷方式更
 //  ・顫音先平均掉（最近 0.3 秒），中心的音高在 ±PTOL5（60）音分以內算「音高沒變」；分數再乘上（0.4 ＋ 0.6 × 音高穩定的比例）：音高一半時間跑掉就過不了關。
 //  ・太氣聽不出音高的時候不算（不扣分）。音量只提醒、不扣分：起點和終點差 VOL5 dB 以上就提醒。
 let mode5 = 'b2s';
-const len5 = 10;
-const LEAD5 = 1, TAIL5 = 1, END5 = [0.1, 0.9], PASS5 = 70, BAND5 = 0.15, PTOL5 = 60, PREF5 = 12, VOL5 = 10;
+// 2026-12-25 老師選「B」：把 0～100 改成 5 個階段（氣聲／偏氣／中間／偏實／扎實），格子變寬，比較好玩。
+// （老師試玩回報：圓點亂跳、卡在中間、大聲的氣音被當扎實、扎實被當氣聲，四種都有）
+//  ・每階 2 秒，一共 10 秒（len5），第一階＝起點、最後一階＝終點。
+//  ・閉合度 0～1 分成 5 格（每格 0.2）；要「確實跨過去」0.06 才換格（LV_HYS），在格子邊緣不會一直跳來跳去。
+//  ・每一刻：做到那一格＝1 分、差一格＝0.5 分、差更多＝0 分；換階後的前 0.5 秒，停在上一格也算對（換的時間）；
+//    剛開始發聲的 0.5 秒不算（聲音剛出來還不穩）。
+//  ・分數＝平均 ×（0.2 ＋ 0.8 × 音高穩定），70 分以上算「漂亮的漸層」。
+//  （換掉的：以前跟著虛線、每一刻量離虛線多遠，再乘平順度、一下子跳過去打 75 折）
+const len5 = 10, STAGE5 = 2, LV5 = ['氣聲', '偏氣', '中間', '偏實', '扎實'], LV_HYS = 0.06, GRACE5 = 0.5;
+const LEAD5 = 0, TAIL5 = 0, PASS5 = 70, PTOL5 = 60, PREF5 = 12, VOL5 = 10;
+const stage5 = t => Math.min(4, Math.max(0, Math.floor(t / STAGE5)));
+const tgtLv = t => mode5 === 'b2s' ? stage5(t) : 4 - stage5(t);           // 這一刻應該在第幾格（0＝氣聲…4＝扎實）
+const lvStep = (lv, q) => {                                                  // 有緩衝的換格
+  if (lv == null) return Math.min(4, Math.floor(q * 5));
+  while (lv < 4 && q > (lv + 1) * 0.2 + LV_HYS) lv++;
+  while (lv > 0 && q < lv * 0.2 - LV_HYS) lv--;
+  return lv;
+};
+const credit5 = (t, lv) => {                                                 // 這一刻得幾分
+  if (t < GRACE5) return 1;                                                  // 剛開始發聲的 0.5 秒不算（聲音剛出來還不穩）
+  let d = Math.abs(lv - tgtLv(t));
+  if (t >= STAGE5 && t % STAGE5 < GRACE5) d = Math.min(d, Math.abs(lv - tgtLv(t - STAGE5)));
+  return d === 0 ? 1 : d === 1 ? 0.5 : 0;
+};
+const LVC = ['#eef4ff', '#c3d3f7', '#8aa8eb', '#4f74d1', '#1d3d8f'];
+$('m5a').onclick = () => { mode5 = 'b2s'; $('m5a').className = 'on'; $('m5b').className = ''; draw5(); };
+$('m5b').onclick = () => { mode5 = 's2b'; $('m5b').className = 'on'; $('m5a').className = ''; draw5(); };
+// 畫圖：5 列＝5 格（下面氣聲、上面扎實），綠框＝每 2 秒應該在的那一格，藍線＝學生在哪一格（不對的地方變橘色）
+const cv5 = $('g5cv'), g5c = cv5.getContext('2d');
+function draw5(pts = [], now = null) {
+  const r = cv5.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  const Wd = Math.round((r.width || 600) * dpr), Hd = Math.round((r.height || 240) * dpr);
+  if (cv5.width !== Wd || cv5.height !== Hd) { cv5.width = Wd; cv5.height = Hd; }
+  const g = g5c, W = Wd, H = Hd, L = 60 * dpr, top = 10 * dpr, bot = H - 24 * dpr, T = len5, rowH = (bot - top) / 5;
+  const X = t => L + (W - L - 10 * dpr) * Math.min(T, t) / T, Yc = lv => bot - rowH * (lv + 0.5);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.font = `bold ${13 * dpr}px sans-serif`; g.textBaseline = 'middle';
+  for (let k = 0; k < 5; k++) {
+    g.fillStyle = LVC[k]; g.globalAlpha = 0.35; g.fillRect(L, bot - rowH * (k + 1), W - L - 10 * dpr, rowH); g.globalAlpha = 1;
+    g.fillStyle = LVC[k]; g.fillRect(L - 16 * dpr, bot - rowH * (k + 1), 10 * dpr, rowH);
+    g.fillStyle = '#1b1b1b'; g.textAlign = 'left'; g.fillText(LV5[k], 4 * dpr, Yc(k));
+  }
+  g.textAlign = 'center'; g.fillStyle = '#666'; g.font = `${12 * dpr}px sans-serif`;
+  for (let s = 0; s < 5; s++) {
+    const lv = mode5 === 'b2s' ? s : 4 - s, x0 = X(s * STAGE5), x1 = X((s + 1) * STAGE5);
+    g.strokeStyle = '#1f9d55'; g.lineWidth = 3 * dpr; g.strokeRect(x0 + 2 * dpr, bot - rowH * (lv + 1) + 2 * dpr, x1 - x0 - 4 * dpr, rowH - 4 * dpr);
+    g.fillStyle = '#666'; g.fillText(`${s * STAGE5}～${(s + 1) * STAGE5} 秒`, (x0 + x1) / 2, H - 10 * dpr);
+  }
+  g.lineWidth = 5 * dpr; g.lineCap = 'round';
+  for (let k = 1; k < pts.length; k++) {
+    const [ta, , la] = pts[k - 1], [tb, , lb] = pts[k];
+    if (tb - ta > 0.3) continue;
+    g.strokeStyle = credit5(tb, lb) === 1 ? '#3a6df0' : '#f08c00';
+    g.beginPath(); g.moveTo(X(ta), Yc(la)); g.lineTo(X(tb), Yc(la)); g.lineTo(X(tb), Yc(lb)); g.stroke();
+  }
+  if (now != null) { g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(X(now), top); g.lineTo(X(now), bot); g.stroke(); }
+}
 // 和「你的音」差幾音分（-600～600）：差八度、或被量成「低八度＋五度」（1/3 的頻率）都當成同一個音
 const pdev = (f, ref) => { let b = null; for (const k of [1, 3]) { const c = fold(1200 * Math.log2(f * k / ref)); if (b == null || Math.abs(c) < Math.abs(b)) b = c; } return b; };
+// 很氣的時候幾乎量不到音高，所以「你的音」用比較扎實（閉合度 ≥ 0.3）、音高量得準的時刻來決定；不夠時才用全部
+const refOf = fr => { const ok = fr.filter(([, , q]) => (q ?? 0) >= 0.3); return pickRef((ok.length >= PREF5 ? ok : fr).slice(-150).map(([, f]) => f)); };
+// 每一刻和「你的音」差幾音分：人聲有顫音（每秒 5～6 次上下），用最近 0.3 秒的平均（去掉最高、最低各 20%）當「中心的音高」
+function devAt(fr, k, ref) {
+  const a = []; for (let j = k; j >= 0 && fr[k][0] - fr[j][0] <= 0.3; j--) a.push(pdev(fr[j][1], ref));
+  a.sort((x, y) => x - y); const cut = Math.floor(a.length * 0.2), mid = a.slice(cut, a.length - cut || undefined);
+  return mid.reduce((sum, x) => sum + x, 0) / mid.length;
+}
 function pickRef(fs) {                                   // 前 12 次裡，最多次對得上的音；一樣多時選比較高的（誤差只會往低）
   let best = null, sup = [];
   for (const c of fs) { const s = fs.filter(f => Math.abs(pdev(f, c)) <= PTOL5); if (s.length > sup.length || (s.length === sup.length && c > best)) { best = c; sup = s; } }
@@ -1541,41 +1617,6 @@ function pickRef(fs) {                                   // 前 12 次裡，最�
 }
 const SOLF = ['Do', '升Do', 'Re', '降Mi', 'Mi', 'Fa', '升Fa', 'Sol', '升Sol', 'La', '降Si', 'Si'];
 const myNote = f => { const r = Math.round(69 + 12 * Math.log2(f / 440)); return `${SOLF[r % 12]}（${noteName(r)}）`; };
-const tgt5 = t => { const [a, b] = mode5 === 'b2s' ? END5 : [END5[1], END5[0]]; return t < LEAD5 ? a : t < LEAD5 + len5 ? a + (b - a) * (t - LEAD5) / len5 : b; };
-const frameScore = e => e <= 0.1 ? 1 : e >= 0.35 ? 0 : 1 - (e - 0.1) / 0.25;   // 差 0.1 以內滿分，差 0.35 以上 0 分（以前 0.05／0.22，太嚴）
-$('m5a').onclick = () => { mode5 = 'b2s'; $('m5a').className = 'on'; $('m5b').className = ''; draw5(); };
-$('m5b').onclick = () => { mode5 = 's2b'; $('m5b').className = 'on'; $('m5a').className = ''; draw5(); };
-// 畫圖：左邊色條＝氣聲（淺）到扎實（深）；綠色虛線＝目標、淡綠帶＝很接近；藍線＝學生（離太遠的地方變橘色）
-const cv5 = $('g5cv'), g5c = cv5.getContext('2d');
-function draw5(pts = [], now = null) {
-  const r = cv5.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-  const Wd = Math.round((r.width || 600) * dpr), Hd = Math.round((r.height || 240) * dpr);
-  if (cv5.width !== Wd || cv5.height !== Hd) { cv5.width = Wd; cv5.height = Hd; }
-  const g = g5c, W = Wd, H = Hd, L = 60 * dpr, top = 14 * dpr, bot = H - 26 * dpr, T = LEAD5 + len5 + TAIL5;
-  const X = t => L + (W - L - 10 * dpr) * Math.min(T, t) / T, Y = q => bot - (bot - top) * q;
-  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-  const gr = g.createLinearGradient(0, bot, 0, top); gr.addColorStop(0, '#eef4ff'); gr.addColorStop(1, '#1d3d8f');
-  g.fillStyle = gr; g.fillRect(L - 16 * dpr, top, 10 * dpr, bot - top);
-  g.font = `bold ${13 * dpr}px sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#1b1b1b';
-  g.fillText('扎實', 4 * dpr, Y(0.95)); g.fillText('氣聲', 4 * dpr, Y(0.05));
-  g.textAlign = 'center'; g.fillStyle = '#666'; g.font = `${12 * dpr}px sans-serif`;
-  g.fillText('起點停 1 秒', X(LEAD5 / 2), H - 10 * dpr); g.fillText(`慢慢改變（${len5} 秒）`, X(LEAD5 + len5 / 2), H - 10 * dpr); g.fillText('終點停 1 秒', X(LEAD5 + len5 + TAIL5 / 2), H - 10 * dpr);
-  const steps = 120;
-  g.beginPath();
-  for (let k = 0; k <= steps; k++) { const t = T * k / steps; g.lineTo(X(t), Y(Math.min(1, tgt5(t) + BAND5))); }
-  for (let k = steps; k >= 0; k--) { const t = T * k / steps; g.lineTo(X(t), Y(Math.max(0, tgt5(t) - BAND5))); }
-  g.closePath(); g.fillStyle = 'rgba(31,157,85,.14)'; g.fill();
-  g.setLineDash([9 * dpr, 7 * dpr]); g.strokeStyle = '#1f9d55'; g.lineWidth = 3 * dpr;
-  g.beginPath(); for (let k = 0; k <= steps; k++) { const t = T * k / steps; k ? g.lineTo(X(t), Y(tgt5(t))) : g.moveTo(X(t), Y(tgt5(t))); } g.stroke(); g.setLineDash([]);
-  g.lineWidth = 5 * dpr; g.lineCap = 'round';
-  for (let k = 1; k < pts.length; k++) {
-    const [ta, qa] = pts[k - 1], [tb, qb] = pts[k];
-    if (tb - ta > 0.3) continue;
-    g.strokeStyle = Math.abs(qb - tgt5(tb)) <= BAND5 ? '#3a6df0' : '#f08c00';
-    g.beginPath(); g.moveTo(X(ta), Y(qa)); g.lineTo(X(tb), Y(qb)); g.stroke();
-  }
-  if (now != null) { g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(X(now), top); g.lineTo(X(now), bot); g.stroke(); }
-}
 // 音高圖：中線＝你的音、淡綠帶＝±50 音分（算音高沒變）、上下最多畫到 ±150 音分
 const pc5 = $('g5pc'), g5pcx = pc5.getContext('2d');
 function draw5p(pp = [], now = null) {
@@ -1603,47 +1644,45 @@ RESET.g5 = () => { draw5(); draw5p(); $('g5p').textContent = '🎵 音高（要�
 $('g5mic').onclick = async () => {
   if (rd.g5.done || needCal('g5m') || !await needMic('g5m')) return;
   const pts = [], T = LEAD5 + len5 + TAIL5, dir = mode5 === 'b2s' ? 1 : -1, start = mode5 === 'b2s' ? '很多氣的氣聲' : '扎實的聲音';
-  let t = null, gap = 0, cd = 3, wait = 0, ref = null;
-  const refBuf = [], pp = [], vol = [], dq = [];                  // pp：[時間, 和「你的音」差幾音分]；vol：[時間, 音量 dB]
+  let t = null, gap = 0, cd = 3, wait = 0, ref = null, lv = null;
+  const fr = [], vol = [];                                // fr：[時間, 原始音高 Hz, 閉合度]；vol：[時間, 音量 dB]
+  let pp = [], refT = 0;                                  // pp：[時間, 和「你的音」差幾音分]                  // pp：[時間, 和「你的音」差幾音分]；vol：[時間, 音量 dB]
   draw5(); draw5p(); $('g5p').textContent = '🎵 音高：等你唱出一個音…';
   const finish = (ok, why) => {
+    if (fr.length >= PREF5) { ref = refOf(fr); pp = fr.map(([x], k) => [x, devAt(fr, k, ref)]); }   // 最後用全部可靠的時刻重算一次
     draw5(pts); draw5p(pp); markDaily();
     const more = rd.g5.q >= ROUNDS.g5 ? '' : '按「開始」挑戰下一次。';
     if (!ok) { say('g5m', `${why}。${more}`, 'bad'); rNext('g5'); return false; }
-    const acc = pts.reduce((sum, [x, q]) => sum + frameScore(Math.abs(q - tgt5(x))), 0) / Math.max(1, pts.length);
-    const ramp = pts.filter(([x]) => x >= LEAD5 && x <= LEAD5 + len5);
-    // 平順度：先把曲線用 0.6 秒平均（人聲本來就會自然起伏，不算抖動），再看有多少是明顯「往回走」
-    const avg = ramp.map(([x]) => { const a = ramp.filter(([y]) => Math.abs(y - x) <= 0.3); return a.reduce((sum, [, q]) => sum + q, 0) / a.length; });
-    let fwd = 0, back = 0;
-    for (let k = 1; k < avg.length; k++) { const d = (avg[k] - avg[k - 1]) * dir; if (d > 0) fwd += d; else back -= d; }
-    const smooth = Math.max(0, 1 - 2 * back / (fwd + back + 1e-9));
+    const acc = pts.reduce((sum, [x, , l]) => sum + credit5(x, l), 0) / Math.max(1, pts.length);
     const steady = pp.length >= 10 ? pp.filter(([, c]) => Math.abs(c) <= PTOL5).length / pp.length : null;   // 聽不太出音高時不算
-    let jump = 0;                                          // 0.3 秒內變了多少（一下子跳過去）
-    for (let k = 0, j = 0; k < ramp.length; k++) { while (ramp[k][0] - ramp[j][0] > 0.3) j++; jump = Math.max(jump, Math.abs(ramp[k][1] - ramp[j][1])); }
-    // 0.3 秒內跳 0.3 以上＝不是漸層、是「跳過去」（真人的自然起伏大約只有 0.1～0.15），分數打 75 折
-    const jumpy = jump >= 0.3;
-    const score = Math.round(100 * acc * (0.5 + 0.5 * smooth) * (steady == null ? 1 : 0.4 + 0.6 * steady) * (jumpy ? 0.75 : 1)), good = score >= PASS5;
-    // 哪一段最需要加強：前段／中段／後段，平均起來太扎實還是氣太多
-    const part = [0, 1, 2].map(k => { const a = ramp.filter(([x]) => x >= LEAD5 + k * len5 / 3 && x < LEAD5 + (k + 1) * len5 / 3); return a.length ? a.reduce((sum, [x, q]) => sum + q - tgt5(x), 0) / a.length : 0; });
-    const wk = [0, 1, 2].reduce((a, k) => Math.abs(part[k]) > Math.abs(part[a]) ? k : a, 0), tips = [];
-    if (Math.abs(part[wk]) >= 0.1) tips.push(`${['前段', '中段', '後段'][wk]}${part[wk] > 0 ? '太扎實了' : '氣太多了'}`);
-    if (jumpy) tips.unshift('中間一下子跳過去了，要慢慢地、一點一點改變');
-    if (smooth < 0.7) tips.push('中間有來回抖動，試著讓氣息更穩、一點一點改變');
+    const score = Math.round(100 * acc * (steady == null ? 1 : 0.2 + 0.8 * steady)), good = score >= PASS5;
+    // 每一階：有沒有做到、沒做到的話大多做成哪一格
+    const tips = [], miss = [];
+    for (let s5 = 0; s5 < 5; s5++) {
+      const want = mode5 === 'b2s' ? s5 : 4 - s5;
+      const a = pts.filter(([x]) => x >= s5 * STAGE5 + (s5 ? GRACE5 : 0) && x < (s5 + 1) * STAGE5).map(([, , l]) => l);
+      if (!a.length) continue;
+      const hit = a.filter(l => l === want).length / a.length;
+      const cnt = [0, 0, 0, 0, 0]; a.forEach(l => cnt[l]++); const most = cnt.indexOf(Math.max(...cnt));
+      if (hit < 0.5 && most !== want) miss.push(`第 ${s5 + 1} 階「${LV5[want]}」大多做成了「${LV5[most]}」`);
+    }
+    if (miss.length) tips.push(miss.slice(0, 2).join('；'));
     if (steady != null && steady < 0.85) {
-      const off = pp.filter(([, c]) => Math.abs(c) > PTOL5), up = off.filter(([, c]) => c > 0).length > off.length / 2;
-      tips.unshift(`音高跑掉了（${up ? '變高了' : '變低了'}），漸層的時候要保持在同一個音上`);
+      const avgC = a => a.reduce((sum, [, c]) => sum + c, 0) / Math.max(1, a.length), n3 = Math.floor(pp.length / 3);
+      const up = avgC(pp.slice(-n3)) > avgC(pp.slice(0, n3));             // 後段比前段高＝越唱越高
+      tips.unshift(`音高跑掉了（越唱越${up ? '高' : '低'}），漸層的時候要保持在同一個音上`);
     }
     const vm = (a, b) => { const x = vol.filter(([s]) => s >= a && s < b).map(([, d]) => d); return x.length ? median(x) : null; };
-    const v0 = vm(0, LEAD5), v1 = vm(LEAD5 + len5, T);
+    const v0 = vm(0, STAGE5), v1 = vm(len5 - STAGE5, len5);
     if (v0 != null && v1 != null && Math.abs(v1 - v0) >= VOL5) tips.push(`音量${v1 > v0 ? '越來越大聲' : '越來越小聲'}了：氣聲和扎實很像在控制音量，但請盡量維持差不多的音量`);
     if (good) rPoint('g5');
-    say('g5m', `漸層分數 ${score}（準確度 ${pct(acc)}、平順度 ${pct(smooth)}、音高穩定 ${steady == null ? '聽不太出音高' : pct(steady)}）${good ? '🎉 漂亮的漸層！' : '。'}${tips.length ? tips.join('；') + '。' : ''}${more}`, good ? 'good' : '');
+    say('g5m', `漸層分數 ${score}（每一階做到 ${pct(acc)}、音高穩定 ${steady == null ? '聽不太出音高' : pct(steady)}）${good ? '🎉 漂亮的漸層！' : '。'}${tips.length ? tips.join('；') + '。' : ''}${more}`, good ? 'good' : '');
     rNext('g5'); return false;
   };
   say('g5m', `吸一口氣，心裡選好一個音，準備用${start}開始… 3`);
   runLoop(dt => {
     const v = listen();                                   // 倒數時也要聽（麥克風才會持續認識環境的噪音）
-    if (cd > 0) { cd -= dt; if (cd > 0) { say('g5m', `吸一口氣，心裡選好一個音，準備用${start}開始… ${Math.ceil(cd)}`); return; } say('g5m', `開始！用${start}唱你選的音「啊——」，跟著虛線一點一點改變；音高不變、音量也盡量不變，不要換氣`); }
+    if (cd > 0) { cd -= dt; if (cd > 0) { say('g5m', `吸一口氣，心裡選好一個音，準備用${start}開始… ${Math.ceil(cd)}`); return; } say('g5m', `開始！用${start}唱你選的音「啊——」，跟著綠框每 2 秒往下一格；音高不變、音量也盡量不變，不要換氣`); }
     if (t == null) {                                      // 等學生開始發聲（最多 4 秒）
       if (v?.q == null) { wait += dt; if (wait > 4) { say('g5m', '沒有聽到聲音，請靠近麥克風，再按「開始」', 'bad'); return false; } return; }
       t = 0;
@@ -1651,15 +1690,16 @@ $('g5mic').onclick = async () => {
     t += dt;
     if (!v) { gap += dt; if (gap > 0.4) return finish(false, '聲音斷掉了（要一口氣完成，中間不能換氣）'); }
     else gap = 0;
-    if (v?.q != null) { pts.push([t, v.q]); $('g5dot').style.left = pos(v.q) + '%'; $('g5v').textContent = Math.round(v.q * 100); }
+    if (v?.q != null) {                                   // pts：[時間, 閉合度, 第幾格]
+      lv = lvStep(lv, v.q); pts.push([t, v.q, lv]);
+      $('g5dot').style.left = (lv * 20 + 10) + '%'; $('g5v').textContent = Math.round(v.q * 100);   // 圓點停在那一格的中間，不會在格子裡亂跳
+    }
     if (v) vol.push([t, 20 * Math.log10(v.rms + 1e-9)]);
     if (v?.f != null) {
-      if (ref == null) { refBuf.push(v.f); if (refBuf.length >= PREF5) { ref = pickRef(refBuf); $('g5p').textContent = `🎵 你選的音：${myNote(ref)}　保持在這個音上`; } }
-      else {
-        // 人聲本來就有顫音（每秒 5～6 次上下）：用最近 0.3 秒的平均（去掉最高、最低各 20%）當「中心的音高」
-        dq.push([t, pdev(v.f, ref)]); while (dq.length && t - dq[0][0] > 0.3) dq.shift();
-        const srt = dq.map(([, c]) => c).sort((x, y) => x - y), cut = Math.floor(srt.length * 0.2), mid = srt.slice(cut, srt.length - cut || undefined);
-        const c = mid.reduce((sum, x) => sum + x, 0) / mid.length; pp.push([t, c]);
+      fr.push([t, v.f, v.q]);
+      if (fr.length >= PREF5 && (ref == null || t - refT > 0.5)) { ref = refOf(fr); refT = t; }   // 每 0.5 秒用可靠的時刻重新確認一次
+      if (ref != null) {
+        const c = devAt(fr, fr.length - 1, ref); pp.push([t, c]);
         $('g5p').textContent = `🎵 你選的音：${myNote(ref)}　` + (Math.abs(c) <= PTOL5 ? '✓ 音高沒變' : `⚠ ${c > 0 ? '偏高' : '偏低'} ${Math.abs(Math.round(c))} 音分，回到你的音`);
       }
     }
@@ -1702,7 +1742,10 @@ async function calibrate(g) {
     const comp = (r, k) => r[k].map((v, j) => v - sl[k] * Math.max(0, Math.min(Lspan, r.L[j] - L0)));
     for (const k of FEATS) {
       const m = (med(raw.bl[k]) - med(raw.b[k])) / up, toS = med(raw.s[k]) - med(raw.b[k]);
-      sl[k] = m * toS > 0 ? m : 0;
+      // 2026-12-25 用老師的真人錄音驗證後拿掉「扣掉音量」：真人從氣聲變扎實時本來就會自然變大聲（約 9 dB），
+      // 扣掉音量反而把「一半」扣成氣聲（漸層「扎實→氣聲」從 59 分變 89 分、亂跳少一半）。
+      // 第 2 步（稍微大聲一點的氣聲）仍然要做：它和第 1 步一起當作「氣聲」的樣子，大聲一點的氣聲才不會被當成扎實。
+      sl[k] = 0; void m; void toS;
       const B = [...comp(raw.b, k), ...comp(raw.bl, k)], S = comp(raw.s, k);
       got.b[k] = med(B); got.s[k] = med(S);
       // 權重＝「兩種聲音差多少」÷「自己抖多少」的平方：分得越清楚、越穩的線索，算得越重；分不出來的（例如只跟著音量變的）不算
@@ -1711,7 +1754,7 @@ async function calibrate(g) {
     }
     if (!FEATS.some(k => got.w[k])) { done('⚠ 兩種聲音分不太出來。氣聲要「更多氣」，扎實聲要「更清楚、更集中」（不用大聲），請再按一次「校正我的聲音」', true); return false; }
     cal = got; qS = null; qH.length = 0; oldCal = false;
-    try { localStorage.setItem('voiceCal5', JSON.stringify(cal)); } catch {}
+    try { localStorage.setItem('voiceCal6', JSON.stringify(cal)); } catch {}
     if (g === 'g5') draw5(); done('✓ 校正完成！可以開始了'); return false;
   });
 }
